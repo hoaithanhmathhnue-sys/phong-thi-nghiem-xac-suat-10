@@ -304,6 +304,7 @@
   }
 
   function renderMain(animateSingle) {
+    if (global.PROB_3D) global.PROB_3D.disposeActive();
     updateNavActive();
     const mount = document.getElementById("appMount");
     if (!mount) return;
@@ -909,7 +910,11 @@
       </div>
     `;
 
-    renderApparatus(el.querySelector("#simStage"), activeTab, st.lastTrial, animateSingle, st);
+    const stageEl = el.querySelector("#simStage");
+    const ok3D = global.PROB_3D && global.PROB_3D.mount3DStage(stageEl, activeTab, st.lastTrial, animateSingle, st);
+    if (!ok3D) {
+      renderApparatus(stageEl, activeTab, st.lastTrial, animateSingle, st);
+    }
     drawBarChart(el.querySelector("#simBarCanvas"), def.sim.categories, st.simCats, st.simTotal, st.theoryUnlocked);
     drawLineChart(
       el.querySelector("#simLineCanvas"),
@@ -1402,5 +1407,12 @@
     });
 
     renderMain();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (activeTab.startsWith("s") && (activeStep === 2 || activeStep === 3)) {
+          renderMain(false);
+        }
+      });
+    }
   });
 })(window);

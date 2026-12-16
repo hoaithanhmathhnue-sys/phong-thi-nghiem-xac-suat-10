@@ -6,6 +6,7 @@
   <title>Phòng Thí Nghiệm Xác Suất 10 — Chu trình DGMĐ</title>
   <link rel="icon" type="image/png" href="assets/logo-giaovienai.png" />
   <meta name="description" content="Thiết kế và tổ chức Phòng thí nghiệm xác suất theo chu trình Dự đoán - Gieo thật - Mô phỏng - Đối chiếu trong dạy học xác suất lớp 10. Chạy ngoại tuyến 100%, không đăng nhập, không thu dữ liệu cá nhân." />
+  <link rel="stylesheet" href="css/fonts.css" />
   <link rel="stylesheet" href="katex/katex.min.css" />
   <link rel="stylesheet" href="css/app.css" />
 </head>
@@ -24,20 +25,20 @@
     </div>
 
     <div class="sp-center" onclick="event.stopPropagation()">
-      <div class="sp-pill">🧪 SKKN Toán 10 · Chương trình GDPT 2018 · Chạy 100% Ngoại tuyến</div>
+      <div class="sp-pill">SKKN Toán 10 · Chương trình GDPT 2018 · Mô phỏng 3D WebGL Ngoại tuyến</div>
       <h1 class="sp-title">PHÒNG THÍ NGHIỆM XÁC SUẤT 10</h1>
       <p class="sp-sub">
-        Hệ thống 5 trạm thí nghiệm trực quan tổ chức theo chu trình khép kín <b>DGMĐ</b>, giúp học sinh tự phát hiện ngộ nhận và nối liền thực nghiệm với xác suất cổ điển.
+        Hệ thống 5 trạm thí nghiệm 3D trực quan tổ chức theo chu trình khép kín <b>DGMĐ</b>, giúp học sinh tự phát hiện ngộ nhận và nối liền thực nghiệm với xác suất cổ điển.
       </p>
       <div class="sp-steps-preview">
         <span class="sp-step-chip">1. Dự đoán hai tầng</span>
         <span class="sp-step-chip">2. Gieo thật 9 nhóm (540 lần)</span>
-        <span class="sp-step-chip">3. Mô phỏng (ẩn lý thuyết)</span>
-        <span class="sp-step-chip">4. Ba đối chiếu & Thẻ ngộ nhận</span>
+        <span class="sp-step-chip">3. Mô phỏng 3D (ẩn lý thuyết)</span>
+        <span class="sp-step-chip">4. Ba đối chiếu &amp; Thẻ ngộ nhận</span>
       </div>
       <div class="sp-actions">
-        <button id="btnEnterLab" class="sp-btn">🧪 VÀO PHÒNG THÍ NGHIỆM (5 TRẠM)</button>
-        <button id="btnEnterQuiz" class="sp-btn-sec">📝 LUYỆN TẬP & NHẬP ĐỀ WORD (.DOCX)</button>
+        <button id="btnEnterLab" class="sp-btn">VÀO PHÒNG THÍ NGHIỆM 3D (5 TRẠM)</button>
+        <button id="btnEnterQuiz" class="sp-btn-sec">LUYỆN TẬP &amp; NHẬP ĐỀ WORD (.DOCX)</button>
       </div>
       <div class="sp-meta">
         Tác giả: <b>Nguyễn Minh Trường</b> · Tổ Toán — Trường PTDTNT THCS và THPT An Giang 1 · Thực nghiệm <b>10A1 (36 HS)</b> &amp; Đối chứng <b>10A3 (35 HS)</b>
@@ -65,13 +66,13 @@
 
     <nav class="station-nav-wrap" aria-label="Điều hướng 5 trạm thí nghiệm">
       <div class="station-nav">
-        <button class="station-btn active" data-tab="s1">🪙 Trạm 1: 2 Đồng xu</button>
-        <button class="station-btn" data-tab="s2">🎲 Trạm 2: 2 Xúc xắc</button>
-        <button class="station-btn" data-tab="s3">🎯 Trạm 3: 3 Xúc xắc (Galilei)</button>
-        <button class="station-btn" data-tab="s4">🔴 Trạm 4: Rút 2 bi</button>
-        <button class="station-btn" data-tab="s5">🎂 Trạm 5: Trùng ngày sinh</button>
-        <button class="station-btn cards-tab" data-tab="cards">🃏 Thẻ ngộ nhận (<span id="cardsCountBadge">3</span>)</button>
-        <button class="station-btn quiz-tab" data-tab="quiz">📝 Luyện tập &amp; Đề .docx</button>
+        <button class="station-btn active" data-tab="s1"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="12" r="7"/><circle cx="15" cy="12" r="7" opacity="0.65"/></svg>Trạm 1: 2 Đồng xu 3D</button>
+        <button class="station-btn" data-tab="s2"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>Trạm 2: 2 Xúc xắc 3D</button>
+        <button class="station-btn" data-tab="s3"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="M12 22V12M21 7l-9 5L3 7"/></svg>Trạm 3: Galilei 3D</button>
+        <button class="station-btn" data-tab="s4"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 4h12v12a6 6 0 0 1-12 0V4Z"/><circle cx="10" cy="14" r="2" fill="#ef4444" stroke="none"/><circle cx="14.5" cy="13" r="2" fill="#3b82f6" stroke="none"/></svg>Trạm 4: Rút 2 bi 3D</button>
+        <button class="station-btn" data-tab="s5"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Trạm 5: Ngày sinh 3D</button>
+        <button class="station-btn cards-tab" data-tab="cards"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h6"/></svg>Thẻ ngộ nhận (<span id="cardsCountBadge">3</span>)</button>
+        <button class="station-btn quiz-tab" data-tab="quiz"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Luyện tập &amp; .docx</button>
       </div>
     </nav>
   </header>
@@ -89,9 +90,11 @@
   <!-- THƯ VIỆN OFFLINE (KHÔNG PHỤ THUỘC MẠNG INTERNET) -->
   <script src="katex/katex.min.js"></script>
   <script src="katex/auto-render.min.js"></script>
+  <script src="lib/three.min.js"></script>
   <script src="lib/qbank.js" data-store="ptn-xac-suat-10.v1" data-db="ptn-xac-suat-10"></script>
   <script src="js/stations.js"></script>
   <script src="js/charts.js"></script>
+  <script src="js/lab3d.js"></script>
   <script src="js/quiz-mode.js"></script>
   <script src="js/app.js"></script>
 </body>

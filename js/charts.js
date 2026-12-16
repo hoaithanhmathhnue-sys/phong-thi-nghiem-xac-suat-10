@@ -159,7 +159,7 @@
     if (maxVal < 0.2) maxVal = 0.2;
 
     // Gridlines
-    ctx.font = "11px Segoe UI, sans-serif";
+    ctx.font = '500 11px "Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
     ctx.fillStyle = "#475569";
     ctx.strokeStyle = "#e2e8f0";
     ctx.lineWidth = 1;
@@ -200,7 +200,7 @@
       // Label value
       if (total > 0 && (n <= 12 || cat.color !== "#64748b")) {
         ctx.fillStyle = "#0f172a";
-        ctx.font = "bold 10.5px Consolas, monospace";
+        ctx.font = '700 10.5px "Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
         ctx.textAlign = "center";
         ctx.textBaseline = "bottom";
         ctx.fillText((f * 100).toFixed(1).replace(".", ",") + "%", cx, y - 3);
@@ -219,7 +219,7 @@
 
       // X axis label
       ctx.fillStyle = "#334155";
-      ctx.font = n > 10 ? "10.5px Segoe UI, sans-serif" : "11px Segoe UI, sans-serif";
+      ctx.font = n > 10 ? '500 10.5px "Be Vietnam Pro", "Segoe UI", Arial, sans-serif' : '500 11px "Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
       const maxLbl = n <= 2 ? 28 : n <= 4 ? 19 : 14;
@@ -238,7 +238,7 @@
 
     if (total === 0) {
       ctx.fillStyle = "#64748b";
-      ctx.font = "13px Segoe UI, sans-serif";
+      ctx.font = '500 13px "Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("Chưa có lượt mô phỏng — bấm nút chạy ở trên", pad.left + plotW / 2, pad.top + plotH / 2);
@@ -285,7 +285,7 @@
     }
 
     // Horizontal grid
-    ctx.font = "11px Segoe UI, sans-serif";
+    ctx.font = '500 11px "Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
     ctx.fillStyle = "#475569";
     ctx.strokeStyle = "#e2e8f0";
     ctx.lineWidth = 1;
@@ -313,7 +313,7 @@
 
     if (history.length === 0) {
       ctx.fillStyle = "#64748b";
-      ctx.font = "13px Segoe UI, sans-serif";
+      ctx.font = '500 13px "Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("Đường tần suất cộng dồn sẽ hiện tại đây", pad.left + plotW / 2, pad.top + plotH / 2);
@@ -383,7 +383,7 @@
 
     // X ticks (start, mid, end)
     ctx.fillStyle = "#334155";
-    ctx.font = "11px Consolas, monospace";
+    ctx.font = '600 11px "Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
     ctx.textBaseline = "top";
     ctx.textAlign = "left";
     ctx.fillText(String(minX), pad.left, pad.top + plotH + 6);
@@ -391,7 +391,7 @@
     ctx.fillText(maxX.toLocaleString("vi-VN") + " lần", w - pad.right, pad.top + plotH + 6);
     if (xLabelText) {
       ctx.textAlign = "center";
-      ctx.font = "11px Segoe UI, sans-serif";
+      ctx.font = '500 11px "Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
       ctx.fillText(xLabelText, pad.left + plotW / 2, pad.top + plotH + 20);
     }
   }

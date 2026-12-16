@@ -21,8 +21,25 @@
   --radius-sm: 10px;
   --shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
   --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.14);
-  --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
-  --font-mono: "Cascadia Code", "Consolas", "Courier New", monospace;
+  --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --font-mono: "Be Vietnam Pro", "Segoe UI", Consolas, monospace;
+}
+
+button, input, textarea, select {
+  font-family: var(--font-sans);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ico-svg {
+  width: 17px;
+  height: 17px;
+  display: inline-block;
+  vertical-align: -3px;
+  flex-shrink: 0;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -201,10 +218,10 @@ body.projector-mode .data-table th { font-size: 1rem; padding: 10px 12px; }
 
 .sp-title {
   margin: 0;
-  font-size: clamp(26px, 3.8vw, 48px);
-  line-height: 1.15;
-  font-weight: 900;
-  letter-spacing: -0.02em;
+  font-size: clamp(26px, 3.7vw, 46px);
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.015em;
   text-shadow: 0 6px 26px rgba(2, 6, 23, 0.45);
 }
 
@@ -689,17 +706,96 @@ body.projector-mode .data-table th { font-size: 1rem; padding: 10px 12px; }
 
 /* ================= APPARATUS & SIMULATION VISUALS ================= */
 .sim-stage {
-  background: linear-gradient(180deg, #f8fbff 0%, #eef4fc 100%);
-  border: 1.5px solid #cbd5e1;
+  position: relative;
+  background: radial-gradient(circle at 50% 25%, #162b4d 0%, #0b1629 100%);
+  border: 1.5px solid #1e3a5f;
   border-radius: 14px;
-  padding: 16px;
-  min-height: 180px;
+  padding: 0;
+  min-height: 330px;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  gap: 12px;
 }
+
+.lab3d-canvas {
+  width: 100%;
+  height: 330px;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+.lab3d-canvas:active { cursor: grabbing; }
+
+.lab3d-hud-top {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.lab3d-hud-top > * { pointer-events: auto; }
+
+.lab3d-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #f8fafc;
+  font-size: 0.82rem;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+}
+
+.lab3d-hud-bottom {
+  position: absolute;
+  bottom: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.lab3d-result-banner {
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  color: #f8fafc;
+  font-size: 0.9rem;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+}
+
+.lab3d-cam-btn {
+  pointer-events: auto;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 23, 42, 0.72);
+  color: #e2e8f0;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lab3d-cam-btn:hover { background: rgba(30, 64, 175, 0.85); color: #fff; }
 
 .apparatus-row {
   display: flex;
@@ -987,8 +1083,27 @@ img.qimg.fig {
 }
 .team-card.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 4px 12px rgba(29, 78, 216, 0.16); }
 
-.katex { font-size: 1.05em; }
-.katex-display { margin: 0.25em 0; }
+.katex {
+  font-size: 1.04em;
+  line-height: 1.35;
+}
+.katex-display {
+  margin: 0.3em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+}
+/* Sửa triệt để lỗi chữ tiếng Việt bị lệch font bên trong KaTeX \text{...} */
+.katex .text,
+.katex .textrm,
+.katex .textsf,
+.katex .textbf,
+.katex .textit,
+.katex .mord.text {
+  font-family: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif !important;
+  font-size: 0.92em;
+  letter-spacing: 0;
+}
 
 /* ================= NOTICE & FOOTER ================= */
 .notice {

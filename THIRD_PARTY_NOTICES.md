@@ -11,3 +11,6 @@ Game dùng các thư viện mã nguồn mở sau, được lưu sẵn trong thư
 Toàn văn giấy phép của từng thư viện nằm trong thư mục `licenses/`.
 
 Các tệp `lib/mtef2tex.js` (đọc công thức MathType / Equation 3.0), `lib/docx-import.js` (đọc đề Word) và `lib/qbank.js` (ngân hàng câu hỏi, khung soạn đề) được phát triển và dùng chung cho bộ game giáo dục này.
+
+- **Three.js** (`lib/three.min.js`) — MIT License — 3D WebGL interactive probability simulations.
+- **Be Vietnam Pro** (`fonts/be-vietnam-pro-*.woff2`) — SIL Open Font License 1.1 — Vietnamese-optimized typography self-hosted offline.
