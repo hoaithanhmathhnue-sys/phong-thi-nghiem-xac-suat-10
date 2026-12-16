@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phòng Thí Nghiệm Xác Suất 10 — Chu trình DGMĐ</title>
+  <link rel="icon" type="image/png" href="assets/logo-giaovienai.png" />
+  <meta name="description" content="Thiết kế và tổ chức Phòng thí nghiệm xác suất theo chu trình Dự đoán - Gieo thật - Mô phỏng - Đối chiếu trong dạy học xác suất lớp 10. Chạy ngoại tuyến 100%, không đăng nhập, không thu dữ liệu cá nhân." />
+  <link rel="stylesheet" href="katex/katex.min.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <!-- MÀN HÌNH MỞ MÀN (#splash) — BRANDING GIAOVIENAI CHUẨN -->
+  <div id="splash" role="dialog" aria-modal="true" aria-label="Phòng Thí Nghiệm Xác Suất 10">
+    <div class="sp-grid-bg" aria-hidden="true"></div>
+    <div class="sp-brand" onclick="event.stopPropagation()">
+      <a class="sp-logo-link" href="https://giaovienai.vercel.app/" target="_blank" rel="noopener noreferrer" title="Webtool AI dành cho giáo viên">
+        <img class="sp-logo" src="assets/logo-giaovienai.png" alt="Logo GIAOVIENAI" />
+      </a>
+      <div class="sp-brand-info">
+        <span class="sp-brand-lbl">Webtool AI dành cho giáo viên</span>
+        <a class="sp-brand-url" href="https://giaovienai.vercel.app/" target="_blank" rel="noopener noreferrer">https://giaovienai.vercel.app/</a>
+      </div>
+    </div>
+
+    <div class="sp-center" onclick="event.stopPropagation()">
+      <div class="sp-pill">🧪 SKKN Toán 10 · Chương trình GDPT 2018 · Chạy 100% Ngoại tuyến</div>
+      <h1 class="sp-title">PHÒNG THÍ NGHIỆM XÁC SUẤT 10</h1>
+      <p class="sp-sub">
+        Hệ thống 5 trạm thí nghiệm trực quan tổ chức theo chu trình khép kín <b>DGMĐ</b>, giúp học sinh tự phát hiện ngộ nhận và nối liền thực nghiệm với xác suất cổ điển.
+      </p>
+      <div class="sp-steps-preview">
+        <span class="sp-step-chip">1. Dự đoán hai tầng</span>
+        <span class="sp-step-chip">2. Gieo thật 9 nhóm (540 lần)</span>
+        <span class="sp-step-chip">3. Mô phỏng (ẩn lý thuyết)</span>
+        <span class="sp-step-chip">4. Ba đối chiếu & Thẻ ngộ nhận</span>
+      </div>
+      <div class="sp-actions">
+        <button id="btnEnterLab" class="sp-btn">🧪 VÀO PHÒNG THÍ NGHIỆM (5 TRẠM)</button>
+        <button id="btnEnterQuiz" class="sp-btn-sec">📝 LUYỆN TẬP & NHẬP ĐỀ WORD (.DOCX)</button>
+      </div>
+      <div class="sp-meta">
+        Tác giả: <b>Nguyễn Minh Trường</b> · Tổ Toán — Trường PTDTNT THCS và THPT An Giang 1 · Thực nghiệm <b>10A1 (36 HS)</b> &amp; Đối chứng <b>10A3 (35 HS)</b>
+      </div>
+      <div class="sp-hint">Bấm <b>Enter</b> hoặc chạm vào nền màn hình để bắt đầu · Không cần đăng nhập · Không thu dữ liệu cá nhân</div>
+    </div>
+  </div>
+
+  <!-- THANH TIÊU ĐỀ & CÔNG CỤ LỚP HỌC -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-mini" id="btnShowSplash" title="Mở lại màn hình giới thiệu">
+        <img src="assets/logo-giaovienai.png" alt="GIAOVIENAI" />
+        <div>
+          <div class="brand-mini-title">PHÒNG THÍ NGHIỆM XÁC SUẤT 10</div>
+          <div class="brand-mini-sub">Chu trình DGMĐ · Trường PTDTNT THCS và THPT An Giang 1</div>
+        </div>
+      </div>
+      <div class="top-tools no-print">
+        <button class="btn btn-sm" id="btnProjector" title="Phóng lớn chữ cho máy chiếu/tivi">🖥️ Chiếu bảng</button>
+        <button class="btn btn-sm" id="btnSound" title="Bật/tắt âm thanh (phím M)">🔊 Âm thanh</button>
+        <button class="btn btn-sm" id="btnFullscreen" title="Toàn màn hình (phím F)">⛶ Toàn màn hình</button>
+      </div>
+    </div>
+
+    <nav class="station-nav-wrap" aria-label="Điều hướng 5 trạm thí nghiệm">
+      <div class="station-nav">
+        <button class="station-btn active" data-tab="s1">🪙 Trạm 1: 2 Đồng xu</button>
+        <button class="station-btn" data-tab="s2">🎲 Trạm 2: 2 Xúc xắc</button>
+        <button class="station-btn" data-tab="s3">🎯 Trạm 3: 3 Xúc xắc (Galilei)</button>
+        <button class="station-btn" data-tab="s4">🔴 Trạm 4: Rút 2 bi</button>
+        <button class="station-btn" data-tab="s5">🎂 Trạm 5: Trùng ngày sinh</button>
+        <button class="station-btn cards-tab" data-tab="cards">🃏 Thẻ ngộ nhận (<span id="cardsCountBadge">3</span>)</button>
+        <button class="station-btn quiz-tab" data-tab="quiz">📝 Luyện tập &amp; Đề .docx</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- VÙNG HIỂN THỊ CHÍNH -->
+  <main class="main-wrap" id="appMount" aria-live="polite"></main>
+
+  <footer class="footer">
+    <span>Phòng Thí Nghiệm Xác Suất 10 · Tổ Toán — Trường PTDTNT THCS và THPT An Giang 1 · Năm học 2026-2027</span>
+    <span>Chạy 100% trên trình duyệt (Client-side Offline) · Không đăng nhập · Không thu dữ liệu cá nhân · KaTeX &amp; Docx Import Offline</span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- THƯ VIỆN OFFLINE (KHÔNG PHỤ THUỘC MẠNG INTERNET) -->
+  <script src="katex/katex.min.js"></script>
+  <script src="katex/auto-render.min.js"></script>
+  <script src="lib/qbank.js" data-store="ptn-xac-suat-10.v1" data-db="ptn-xac-suat-10"></script>
+  <script src="js/stations.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/quiz-mode.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
