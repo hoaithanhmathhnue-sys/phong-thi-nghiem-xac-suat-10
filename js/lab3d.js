@@ -181,7 +181,7 @@
     return tex;
   }
 
-  // Góc quay Euler chính xác để mặt số `val` nằm ngửa lên trên (+Y)
+  // Quaternion chính xác để mặt số `val` nằm ngửa phẳng hoàn toàn lên trên (+Y)
   // BoxGeometry face order: 0:+X(3), 1:-X(4), 2:+Y(1), 3:-Y(6), 4:+Z(2), 5:-Z(5)
   const DIE_TARGET_ROT = {
     1: [0, 0, 0],
@@ -191,6 +191,28 @@
     3: [0, 0, Math.PI / 2],
     4: [0, 0, -Math.PI / 2]
   };
+
+  function makeDieTargetQuaternion(val, yaw) {
+    const [rx, ry, rz] = DIE_TARGET_ROT[val] || [0, 0, 0];
+    const qFace = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, "XYZ"));
+    const qYaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw || 0);
+    // Nhân trái qYaw để xoay ngang quanh trục thẳng đứng thế giới (+Y) -> tuyệt đối không nghiêng mặt đáy!
+    return qYaw.multiply(qFace);
+  }
+
+  // Hàm đỡ chính xác (support height) của hình lập phương cạnh 2h theo quaternion -> tuyệt đối không đâm xuyên sàn
+  function cubeSupportHeight(quat, halfSize) {
+    const m = new THREE.Matrix4().makeRotationFromQuaternion(quat).elements;
+    // Hàng Y của ma trận xoay 3x3 là (m[1], m[5], m[9])
+    return halfSize * (Math.abs(m[1]) + Math.abs(m[5]) + Math.abs(m[9]));
+  }
+
+  // Hàm đỡ chính xác của hình trụ đồng xu (bán kính r, nửa chiều dày hh)
+  function coinSupportHeight(quat, radius, halfThick) {
+    const m = new THREE.Matrix4().makeRotationFromQuaternion(quat).elements;
+    const ny = Math.min(1, Math.abs(m[5]));
+    return halfThick * ny + radius * Math.sqrt(Math.max(0, 1 - ny * ny));
+  }
 
   function makeDieMesh(bgHex, darkHex) {
     const faceOrder = [3, 4, 1, 6, 2, 5]; // đối diện chuẩn: 3-4, 1-6, 2-5
@@ -386,23 +408,24 @@
 
       const endX1 = c1Val === "S" ? 0 : Math.PI;
       const endX2 = c2Val === "S" ? 0 : Math.PI;
+      const qEnd1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(endX1, 0, 0, "XYZ"));
+      const qEnd2 = new THREE.Quaternion().setFromEuler(new THREE.Euler(endX2, 0, 0, "XYZ"));
 
       animUpdate = (elapsed) => {
         if (animDuration > 0 && elapsed < animDuration) {
           const t = elapsed / animDuration;
-          const arc = Math.sin(Math.PI * t);
-          const bounce = t > 0.78 ? Math.abs(Math.sin(((t - 0.78) / 0.22) * Math.PI)) * 0.28 : 0;
-          coinGold.position.y = 0.09 + arc * 2.5 + bounce;
-          coinSilver.position.y = 0.09 + Math.sin(Math.PI * Math.min(1, t * 1.06)) * 2.3 + bounce;
-          coinGold.rotation.x = endX1 + (1 - t) * Math.PI * 8;
-          coinSilver.rotation.x = endX2 + (1 - t) * Math.PI * 10;
-          coinGold.rotation.z = (1 - t) * 1.1;
-          coinSilver.rotation.z = -(1 - t) * 0.9;
+          const arc1 = Math.sin(Math.PI * t) * 2.4;
+          const arc2 = Math.sin(Math.PI * Math.min(1, t * 1.04)) * 2.2;
+          const bounce = t > 0.78 ? Math.abs(Math.sin(((t - 0.78) / 0.22) * Math.PI)) * 0.26 : 0;
+          coinGold.quaternion.setFromEuler(new THREE.Euler(endX1 + (1 - t) * Math.PI * 8, 0, (1 - t) * 0.9, "XYZ"));
+          coinSilver.quaternion.setFromEuler(new THREE.Euler(endX2 + (1 - t) * Math.PI * 10, 0, -(1 - t) * 0.8, "XYZ"));
+          coinGold.position.y = coinSupportHeight(coinGold.quaternion, 1.05, 0.08) + arc1 + bounce;
+          coinSilver.position.y = coinSupportHeight(coinSilver.quaternion, 1.05, 0.08) + arc2 + bounce;
         } else {
-          coinGold.position.y = 0.09;
-          coinSilver.position.y = 0.09;
-          coinGold.rotation.set(endX1, 0, 0);
-          coinSilver.rotation.set(endX2, 0, 0);
+          coinGold.quaternion.copy(qEnd1);
+          coinSilver.quaternion.copy(qEnd2);
+          coinGold.position.y = 0.085;
+          coinSilver.position.y = 0.085;
         }
       };
       animUpdate(animDuration > 0 ? 0 : 9999);
@@ -421,22 +444,31 @@
         scene.add(ring);
       }
 
-      const [rx1, ry1, rz1] = DIE_TARGET_ROT[d1];
-      const [rx2, ry2, rz2] = DIE_TARGET_ROT[d2];
+      const qEndRed = makeDieTargetQuaternion(d1, 0.18);
+      const qEndBlue = makeDieTargetQuaternion(d2, -0.22);
+      const qSpin = new THREE.Quaternion();
+      const eulerSpin = new THREE.Euler();
+
       animUpdate = (elapsed) => {
         if (animDuration > 0 && elapsed < animDuration) {
           const t = elapsed / animDuration;
           const ease = 1 - Math.pow(1 - t, 3);
-          const hop = Math.abs(Math.sin(t * Math.PI * 2.5)) * (1 - t) * 2.2;
-          dieRed.position.set(-1.35 - (1 - ease) * 1.4, 0.59 + hop, 0.15 + (1 - ease) * 0.8);
-          dieBlue.position.set(1.35 + (1 - ease) * 1.4, 0.59 + hop * 0.9, -0.15 - (1 - ease) * 0.7);
-          dieRed.rotation.set(rx1 + (1 - ease) * Math.PI * 6, ry1 + (1 - ease) * 2.4, rz1 + (1 - ease) * Math.PI * 4);
-          dieBlue.rotation.set(rx2 + (1 - ease) * Math.PI * 5, ry2 - (1 - ease) * 2.1, rz2 + (1 - ease) * Math.PI * 6);
+          const hop = Math.abs(Math.sin(t * Math.PI * 2.5)) * (1 - t) * 2.1;
+
+          eulerSpin.set((1 - ease) * Math.PI * 6, (1 - ease) * 2.2, (1 - ease) * Math.PI * 4);
+          qSpin.setFromEuler(eulerSpin);
+          dieRed.quaternion.copy(qSpin).multiply(qEndRed);
+          dieRed.position.set(-1.35 - (1 - ease) * 1.4, cubeSupportHeight(dieRed.quaternion, 0.59) + hop, 0.15 + (1 - ease) * 0.8);
+
+          eulerSpin.set((1 - ease) * Math.PI * 5, -(1 - ease) * 2.0, (1 - ease) * Math.PI * 6);
+          qSpin.setFromEuler(eulerSpin);
+          dieBlue.quaternion.copy(qSpin).multiply(qEndBlue);
+          dieBlue.position.set(1.35 + (1 - ease) * 1.4, cubeSupportHeight(dieBlue.quaternion, 0.59) + hop * 0.9, -0.15 - (1 - ease) * 0.7);
         } else {
+          dieRed.quaternion.copy(qEndRed);
+          dieBlue.quaternion.copy(qEndBlue);
           dieRed.position.set(-1.35, 0.59, 0.15);
           dieBlue.position.set(1.35, 0.59, -0.15);
-          dieRed.rotation.set(rx1, 0.18, rz1);
-          dieBlue.rotation.set(rx2, -0.22, rz2);
         }
       };
       animUpdate(animDuration > 0 ? 0 : 9999);
@@ -448,9 +480,9 @@
       const dieBlue = makeDieMesh("#3b82f6", "#1e3a8a");
       const dieAmber = makeDieMesh("#f59e0b", "#b45309");
       const targets = [
-        { mesh: dieRed, pos: [-1.65, 0.59, 0.55], rot: DIE_TARGET_ROT[d1], yaw: 0.2 },
-        { mesh: dieBlue, pos: [1.65, 0.59, 0.55], rot: DIE_TARGET_ROT[d2], yaw: -0.25 },
-        { mesh: dieAmber, pos: [0, 0.59, -1.25], rot: DIE_TARGET_ROT[d3], yaw: 0.12 }
+        { mesh: dieRed, pos: [-1.65, 0.59, 0.55], qEnd: makeDieTargetQuaternion(d1, 0.2) },
+        { mesh: dieBlue, pos: [1.65, 0.59, 0.55], qEnd: makeDieTargetQuaternion(d2, -0.25) },
+        { mesh: dieAmber, pos: [0, 0.59, -1.25], qEnd: makeDieTargetQuaternion(d3, 0.12) }
       ];
       targets.forEach((o) => scene.add(o.mesh));
 
@@ -459,27 +491,27 @@
         scene.add(makeGlowRing(sum === 10 ? 0x38bdf8 : 0xf43f5e, 2.75));
       }
 
+      const qSpin = new THREE.Quaternion();
+      const eulerSpin = new THREE.Euler();
       animUpdate = (elapsed) => {
         if (animDuration > 0 && elapsed < animDuration) {
           const t = elapsed / animDuration;
           const ease = 1 - Math.pow(1 - t, 3);
-          const hop = Math.abs(Math.sin(t * Math.PI * 2.5)) * (1 - t) * 2.3;
+          const hop = Math.abs(Math.sin(t * Math.PI * 2.5)) * (1 - t) * 2.2;
           targets.forEach((o, idx) => {
+            eulerSpin.set((1 - ease) * Math.PI * (5 + idx), (1 - ease) * 2.6, (1 - ease) * Math.PI * (4 + idx));
+            qSpin.setFromEuler(eulerSpin);
+            o.mesh.quaternion.copy(qSpin).multiply(o.qEnd);
             o.mesh.position.set(
               o.pos[0] * (0.4 + 0.6 * ease),
-              0.59 + hop * (0.85 + idx * 0.12),
+              cubeSupportHeight(o.mesh.quaternion, 0.59) + hop * (0.85 + idx * 0.12),
               o.pos[2] * (0.4 + 0.6 * ease)
-            );
-            o.mesh.rotation.set(
-              o.rot[0] + (1 - ease) * Math.PI * (5 + idx),
-              o.yaw + (1 - ease) * 3,
-              o.rot[2] + (1 - ease) * Math.PI * (4 + idx)
             );
           });
         } else {
           targets.forEach((o) => {
-            o.mesh.position.set(o.pos[0], o.pos[1], o.pos[2]);
-            o.mesh.rotation.set(o.rot[0], o.yaw, o.rot[2]);
+            o.mesh.quaternion.copy(o.qEnd);
+            o.mesh.position.set(o.pos[0], 0.59, o.pos[2]);
           });
         }
       };
@@ -582,7 +614,7 @@
             mesh.rotation.y = ease * Math.PI * 2;
           } else {
             mesh.position.set(dest[0], dest[1], dest[2]);
-            mesh.rotation.y = Math.PI * 0.5;
+            mesh.rotation.y = 0.25;
           }
         });
       };
@@ -630,7 +662,7 @@
           if (isDup) {
             const halo = new THREE.Mesh(haloGeo, haloMat);
             halo.rotation.x = Math.PI / 2;
-            halo.position.set(px, 0.15 + h + 0.18, pz);
+            halo.position.set(px, 0.15 + h + 0.04, pz);
             scene.add(halo);
             dupHalos.push(halo);
           }
