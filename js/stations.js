@@ -51,6 +51,7 @@
       short: "Trạm 1: 2 Đồng xu",
       title: "Trạm 1 — Tung đồng thời hai đồng xu cân đối",
       lesson: "Tiết 1: Phép thử, không gian mẫu và biến cố",
+      objectiveLocked: "Khảo sát phép thử tung đồng thời hai đồng xu cân đối, kiểm chứng trực giác ban đầu về biến cố “một mặt sấp, một mặt ngửa”.",
       objective: "Phát hiện và bác bỏ thiên lệch đồng khả năng (lỗi d’Alembert: nhầm xác suất “một sấp một ngửa” là 1/3 thay vì 1/2).",
       predict: {
         question: "Tung đồng thời hai đồng xu cân đối (một đồng Vàng, một đồng Bạc). Xác suất để xuất hiện đúng “một mặt sấp và một mặt ngửa” bằng bao nhiêu?",
@@ -110,6 +111,7 @@
       short: "Trạm 2: 2 Xúc xắc",
       title: "Trạm 2 — Gieo hai con xúc xắc cân đối (Khảo sát tổng 2 đến 12)",
       lesson: "Tiết 2: Định nghĩa cổ điển của xác suất (Kế hoạch bài dạy minh họa Phụ lục 1)",
+      objectiveLocked: "Khảo sát tổng số chấm từ 2 đến 12 khi gieo hai con xúc xắc Đỏ – Xanh; so sánh khả năng xuất hiện của tổng 6 và tổng 7.",
       objective: "So sánh tổng 6 ($5/36$) và tổng 7 ($6/36=1/6$); kiểm chứng điều kiện đồng khả năng qua bảng $6\\times 6$ cặp $(i;j)$.",
       predict: {
         question: "Gieo đồng thời hai con xúc xắc cân đối (một con Đỏ, một con Xanh). Tổng số chấm bằng 6 hay bằng 7 dễ xuất hiện hơn?",
@@ -175,6 +177,7 @@
       short: "Trạm 3: 3 Xúc xắc (Galilei)",
       title: "Trạm 3 — Gieo ba con xúc xắc: Bài toán Galilei (Tổng 9 vs Tổng 10)",
       lesson: "Tiết 3: Tính xác suất bằng tổ hợp và đếm kết quả có thứ tự",
+      objectiveLocked: "Khảo sát bài toán lịch sử Galilei khi gieo ba con xúc xắc: so sánh khả năng xuất hiện của tổng 9 và tổng 10 ở cỡ mẫu lớn.",
       objective: "Phân biệt số cách phân tích không thứ tự (đều 6 cách) với số kết quả có thứ tự đồng khả năng: $25/216$ và $27/216$.",
       predict: {
         question: "Gieo đồng thời ba con xúc xắc cân đối. Cả tổng 9 và tổng 10 đều có đúng 6 cách viết thành tổng ba số từ 1 đến 6. Theo em, biến cố nào dễ xuất hiện hơn?",
@@ -247,6 +250,7 @@
       short: "Trạm 4: Rút 2 bi",
       title: "Trạm 4 — Rút 2 bi không hoàn lại (Hộp 3 bi Đỏ, 2 bi Xanh)",
       lesson: "Tiết 3: Tổ hợp & Khảo sát ảnh hưởng của thứ tự rút (2 chế độ 4A & 4B)",
+      objectiveLocked: "Khảo sát phép thử rút 2 bi không hoàn lại từ hộp 3 Đỏ – 2 Xanh ở hai chế độ: rút đồng thời (4A) và rút lần lượt (4B).",
       objective: "Chế độ 4A: Tính $P(\\text{2 bi đỏ}) = \\frac{C_3^2}{C_5^2} = \\frac{3}{10}$. Chế độ 4B: So sánh $P(\\text{bi 2 đỏ}) = P(\\text{bi 1 đỏ}) = \\frac{12}{20} = \\frac{3}{5}$ (khớp Câu 4 Phụ lục 2).",
       predict: {
         question: "Hộp có 3 bi đỏ và 2 bi xanh. Rút lần lượt 2 bi không hoàn lại. Khi chưa biết màu bi thứ nhất, so sánh xác suất “bi thứ hai màu đỏ” với xác suất “bi thứ nhất màu đỏ”:",
@@ -316,6 +320,7 @@
       short: "Trạm 5: Trùng ngày sinh",
       title: "Trạm 5 — Bài toán Trùng ngày sinh (Mặc định lớp 10A1: 36 học sinh)",
       lesson: "Tiết 4: Biến cố đối và luyện tập cuối chương",
+      objectiveLocked: "Khảo sát nghịch lý trùng ngày sinh trực tiếp theo sĩ số lớp thực nghiệm 10A1 (36 học sinh) và lớp đối chứng 10A3 (35 học sinh).",
       objective: "Kiểm chứng nghịch lý ngày sinh trực tiếp trên sĩ số lớp 10A1 ($n=36 \\Rightarrow P \\approx 0{,}832$) và lớp 10A3 ($n=35 \\Rightarrow P \\approx 0{,}814$).",
       predict: {
         question: "Trong lớp 10A1 có 36 học sinh (bỏ qua năm nhuận, một năm có 365 ngày). Theo em, xác suất để có ít nhất hai bạn trong lớp trùng ngày sinh nhật khoảng bao nhiêu?",
@@ -379,7 +384,7 @@
         promptLabel: "Nhập kết quả tính $P(\\text{trùng ngày sinh})$ cho lớp hiện tại (vd: 0,832 hoặc 83,2%):",
         targetExact: birthdayExactProb(36),
         summaryTex: "$$P(A) = 1 - P(\\overline{A}) = 1 - \\frac{A_{365}^{36}}{365^{36}} = 1 - \\prod_{k=0}^{35}\\frac{365-k}{365} \\approx 0{,}8322\\ (83{,}2\\%).$$",
-        note: "Lưu ý máy tính cầm tay Casio fx-580VN X: bấm trực tiếp 365^36 sẽ báo Math ERROR do tràn số; cần chuyển sang tích các tỉ số (365−k)/365 hoặc đối chiếu trên ứng dụng."
+        note: "Lưu ý máy tính cầm tay Casio fx-580VN X: với lớp 36 học sinh, máy vẫn tính trực tiếp được 365^36 (khoảng 1,75·10^92). Từ 40 học sinh trở lên, 365^n vượt 10^100 và máy báo Math ERROR; khi đó cần chuyển sang tích các tỉ số (365−k)/365."
       }
     }
   };
@@ -392,10 +397,12 @@
     s5.sim.categories[0].exact = p;
     s5.sim.categories[1].exact = 1 - p;
     s5.sim.tracked[0].exact = p;
-    s5.sim.tracked[0].exactTex = `1 - \\frac{A_{365}^{${size}}}{365^{${size}}} \\approx ${formatVN(p, 4)}`;
+    const pVnTex = formatVN(p, 4).replace(",", "{,}");
+    const pPctTex = formatPct(p, 1).replace(",", "{,}").replace("%", "\\%");
+    s5.sim.tracked[0].exactTex = `1 - \\frac{A_{365}^{${size}}}{365^{${size}}} \\approx ${pVnTex}`;
     s5.manual.series[0].exact = p;
     s5.theory.targetExact = p;
-    s5.theory.summaryTex = `$$P(A) = 1 - \\frac{A_{365}^{${size}}}{365^{${size}}} = 1 - \\prod_{k=0}^{${size - 1}}\\frac{365-k}{365} \\approx ${formatVN(p, 4)}\\ (${formatPct(p, 1)}).$$`;
+    s5.theory.summaryTex = `$$P(A) = 1 - \\frac{A_{365}^{${size}}}{365^{${size}}} = 1 - \\prod_{k=0}^{${size - 1}}\\frac{365-k}{365} \\approx ${pVnTex}\\ (${pPctTex}).$$`;
     return { size, p };
   }
 

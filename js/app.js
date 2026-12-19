@@ -320,6 +320,11 @@
       return;
     }
 
+    if (activeTab === "room") {
+      if (global.PROB_ROOM_UI) global.PROB_ROOM_UI.renderRoomTab(mount);
+      return;
+    }
+
     const def = STATIONS[activeTab];
     const st = stationState[activeTab];
     const manualSum = computeManualSummary(activeTab);
@@ -339,13 +344,15 @@
               ${st.theoryUnlocked ? `<span class="badge badge-green">🔓 Đã mở lý thuyết</span>` : `<span class="badge badge-amber">🔒 Lý thuyết ẩn mặc định</span>`}
             </div>
             <h1 class="card-title" style="font-size:1.32rem;">${def.title}</h1>
-            <p class="card-sub">${def.objective}</p>
+            <p class="card-sub">${st.theoryUnlocked ? def.objective : (def.objectiveLocked || def.objective)}</p>
           </div>
           <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn btn-sm" id="btnPrintNotebook">🖨️ In sổ thí nghiệm</button>
           </div>
         </div>
       </div>
+
+      <div id="stationRoomBarMount"></div>
 
       <div class="stepper no-print" role="tablist" aria-label="Chu trình 4 bước DGMĐ">
         <button class="step-tab${activeStep === 1 ? " active" : ""}${step1Done ? " done" : ""}" data-step="1" role="tab" aria-selected="${activeStep === 1}">
@@ -377,6 +384,10 @@
     });
     mount.querySelector("#btnPrintNotebook").onclick = () => openPrintableNotebook(activeTab);
 
+    if (global.PROB_ROOM_UI) {
+      global.PROB_ROOM_UI.renderStationRoomBar(mount.querySelector("#stationRoomBarMount"), activeTab);
+    }
+
     renderMathSafe(mount);
 
     const stepMount = mount.querySelector("#stepMount");
@@ -397,8 +408,8 @@
           <div class="vote-bar-row">
             <b>Phương án ${o.key}</b>
             <input type="number" min="0" max="60" class="input vote-input" data-vkey="${o.key}" value="${c}" aria-label="Số HS lớp 10A1 chọn phương án ${o.key}" />
-            <div class="vote-track"><div class="vote-fill" style="width:${pct.toFixed(1)}%"></div></div>
-            <span class="mono" style="font-weight:800;">${pct.toFixed(1).replace(".", ",")}%</span>
+            <div class="vote-track"><div class="vote-fill" data-vbar="${o.key}" style="width:${pct.toFixed(1)}%"></div></div>
+            <span class="mono" data-vpct="${o.key}" style="font-weight:800;">${pct.toFixed(1).replace(".", ",")}%</span>
           </div>
         `;
       })
@@ -472,7 +483,7 @@
           <h2 class="card-title">📊 Bảng tổng hợp thẻ màu cả lớp 10A1 (36 HS)</h2>
           <p class="card-sub" style="margin-bottom:14px;">Giáo viên nhập nhanh số học sinh giơ thẻ màu cho từng phương án (A/B/C) để cả lớp nhìn thấy phân bố dự đoán ban đầu.</p>
           ${voteRows}
-          <div class="notice ${totalVotes === 36 ? "notice-ok" : "notice-warn"}">
+          <div id="voteTotalBox" class="notice ${totalVotes === 36 ? "notice-ok" : "notice-warn"}">
             Tổng số phiếu đã nhập: <b class="mono">${totalVotes}</b> / 36 HS lớp 10A1
             ${totalVotes > 0 && totalVotes !== 36 ? " (kiểm tra lại số học sinh giơ thẻ hoặc vắng mặt)." : "."}
           </div>
@@ -537,10 +548,29 @@
       };
     }
 
+    function refreshVoteBarsInPlace() {
+      const tot = Object.values(st.voteCounts).reduce((a, b) => a + b, 0);
+      def.predict.options.forEach((o) => {
+        const c = st.voteCounts[o.key] || 0;
+        const pct = tot > 0 ? (c / tot) * 100 : 0;
+        const bar = el.querySelector(`[data-vbar="${o.key}"]`);
+        const lbl = el.querySelector(`[data-vpct="${o.key}"]`);
+        if (bar) bar.style.width = `${pct.toFixed(1)}%`;
+        if (lbl) lbl.textContent = `${pct.toFixed(1).replace(".", ",")}%`;
+      });
+      const box = el.querySelector("#voteTotalBox");
+      if (box) {
+        box.className = "notice " + (tot === 36 ? "notice-ok" : "notice-warn");
+        box.innerHTML = `Tổng số phiếu đã nhập: <b class="mono">${tot}</b> / 36 HS lớp 10A1${
+          tot > 0 && tot !== 36 ? " (kiểm tra lại số học sinh giơ thẻ hoặc vắng mặt)." : "."
+        }`;
+      }
+    }
+
     el.querySelectorAll(".vote-input").forEach((inp) => {
       inp.oninput = () => {
         st.voteCounts[inp.dataset.vkey] = Math.max(0, Math.floor(Number(inp.value) || 0));
-        renderMain();
+        refreshVoteBarsInPlace();
       };
     });
     el.querySelector("#btnClearVotes").onclick = () => {
@@ -749,7 +779,7 @@
         ? `
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
             <b>Chế độ khảo sát Trạm 4:</b>
-            <button class="btn btn-sm${st.mode4 === "4A" ? " btn-teal" : ""}" id="btnMode4A">4A. Rút đồng thời 2 bi ($P(\\text{2 đỏ})=\\frac{3}{10}$)</button>
+            <button class="btn btn-sm${st.mode4 === "4A" ? " btn-teal" : ""}" id="btnMode4A">4A. Rút đồng thời 2 bi${st.theoryUnlocked ? " ($P(\\text{2 đỏ})=\\frac{3}{10}$)" : " (Biến cố cả 2 bi đỏ)"}</button>
             <button class="btn btn-sm${st.mode4 === "4B" ? " btn-primary" : ""}" id="btnMode4B">4B. Rút lần lượt không hoàn lại (So sánh Bi 1 đỏ & Bi 2 đỏ)</button>
           </div>`
         : activeTab === "s5"
@@ -1028,12 +1058,35 @@
     }
   }
 
+  function getPrimaryComparison(stationId, def, st) {
+    if (stationId === "s4") {
+      if (st.mode4 === "4A") {
+        return {
+          mainTrack: def.sim.tracked[2],
+          manualKey: "bothRed",
+          modeNote: "Chế độ 4A — Rút đồng thời 2 bi (Biến cố: Cả 2 bi Đỏ)"
+        };
+      }
+      return {
+        mainTrack: def.sim.tracked[0],
+        manualKey: "b2Red",
+        modeNote: "Chế độ 4B — Rút lần lượt không hoàn lại (Biến cố: Bi 2 màu Đỏ)"
+      };
+    }
+    return {
+      mainTrack: def.sim.tracked[0],
+      manualKey: def.manual.series[0].key,
+      modeNote: ""
+    };
+  }
+
   // ==================== BƯỚC 4: BA ĐỐI CHIẾU & THẺ NGỘ NHẬN ====================
   function renderStep4(el, def, st, manualSum) {
     const chosenReasonObj = def.predict.reasons.find((r) => r.key === st.predictReason);
     const predCorrect = st.predictOpt === def.predict.correctOption && st.predictReason === def.predict.correctReason;
-    const mainTrack = def.sim.tracked[0];
-    const manualKey = def.manual.series[0].key;
+    const cmp = getPrimaryComparison(activeTab, def, st);
+    const mainTrack = cmp.mainTrack;
+    const manualKey = cmp.manualKey;
     const manualFreq = manualSum.latest ? manualSum.latest[manualKey] : null;
     const simFreq = st.simTotal > 0 ? (st.simHits[mainTrack.key] || 0) / st.simTotal : null;
     const exact = mainTrack.exact;
@@ -1041,15 +1094,26 @@
     const diffManual = manualFreq !== null && st.theoryUnlocked ? Math.abs(manualFreq - exact) : null;
     const diffSim = simFreq !== null && st.theoryUnlocked ? Math.abs(simFreq - exact) : null;
 
+    const mode4SwitchHtml =
+      activeTab === "s4"
+        ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:8px 12px;background:#f8fafc;border:1px solid var(--border);border-radius:10px;">
+             <b>Đang đối chiếu:</b> <span class="badge badge-teal">${cmp.modeNote}</span>
+             <button class="btn btn-sm${st.mode4 === "4A" ? " btn-teal" : ""}" id="btnStep4Mode4A">Chế độ 4A (Cả 2 bi Đỏ)</button>
+             <button class="btn btn-sm${st.mode4 === "4B" ? " btn-primary" : ""}" id="btnStep4Mode4B">Chế độ 4B (Bi 2 màu Đỏ)</button>
+           </div>`
+        : "";
+
     el.innerHTML = `
       <div class="card">
         <div class="card-header">
           <div>
             <h2 class="card-title">Biện pháp 4: Báo cáo ba đối chiếu (Sổ thí nghiệm)</h2>
-            <p class="card-sub">Tổng hợp tự động dữ liệu từ Bước 1, Bước 2 và Bước 3 để nhóm học sinh lớp 10A1 phân tích nguyên nhân sai lệch.</p>
+            <p class="card-sub">Tổng hợp tự động dữ liệu từ Bước 1, Bước 2 và Bước 3 cho biến cố <b>${mainTrack.label}</b> để nhóm học sinh lớp 10A1 phân tích nguyên nhân sai lệch.</p>
           </div>
           <button class="btn btn-primary btn-sm" id="btnPrintStep4">🖨️ In / Xuất phiếu sổ thí nghiệm A4</button>
         </div>
+
+        ${mode4SwitchHtml}
 
         <div class="table-wrap">
           <table class="data-table">
@@ -1161,6 +1225,10 @@
     el.querySelector("#repL2").oninput = (e) => (st.report.layer2 = e.target.value);
     el.querySelector("#repL3").oninput = (e) => (st.report.layer3 = e.target.value);
     el.querySelector("#btnPrintStep4").onclick = () => openPrintableNotebook(activeTab);
+    const btnS4A = el.querySelector("#btnStep4Mode4A");
+    const btnS4B = el.querySelector("#btnStep4Mode4B");
+    if (btnS4A) btnS4A.onclick = () => { st.mode4 = "4A"; renderMain(); };
+    if (btnS4B) btnS4B.onclick = () => { st.mode4 = "4B"; renderMain(); };
 
     el.querySelector("#btnSaveMCard").onclick = () => {
       const wrong = el.querySelector("#mcWrong").value.trim();
@@ -1261,9 +1329,13 @@
     const def = STATIONS[stationId];
     const st = stationState[stationId];
     const mSum = computeManualSummary(stationId);
-    const tr = def.sim.tracked[0];
+    const cmp = getPrimaryComparison(stationId, def, st);
+    const tr = cmp.mainTrack;
     const simF = st.simTotal > 0 ? formatPct((st.simHits[tr.key] || 0) / st.simTotal, 2) : "Chưa chạy";
-    const manF = mSum.latest ? formatPct(mSum.latest[def.manual.series[0].key], 2) : "Chưa nhập";
+    const manF = mSum.latest ? formatPct(mSum.latest[cmp.manualKey], 2) : "Chưa nhập";
+    const reasonObj = def.predict.reasons.find((r) => r.key === st.predictReason);
+    const reasonText = reasonObj ? reasonObj.label.replace(/\$[^$]*\$/g, (m) => m.slice(1, -1).replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "$1/$2").replace(/\\dfrac\{([^}]+)\}\{([^}]+)\}/g, "$1/$2").replace(/\\times/g, "×").replace(/\\approx/g, "≈").replace(/\{,\}/g, ",").replace(/\\%/g, "%")) : "";
+    const simColTitle = st.simTotal > 0 ? `Mô phỏng (${st.simTotal.toLocaleString("vi-VN")} lần)` : "Mô phỏng (chưa chạy)";
 
     const win = window.open("", "_blank", "width=900,height=720");
     if (!win) {
@@ -1277,19 +1349,19 @@
         h1,h2{text-align:center;margin:4px 0} h1{font-size:15pt} h2{font-size:13pt;font-weight:normal;font-style:italic}
         h3{font-size:13pt;margin:12px 0 4px} table{width:100%;border-collapse:collapse;margin:8px 0}
         th,td{border:1px solid #000;padding:6px 8px;text-align:left;vertical-align:top} th{text-align:center}
-        .box{border:1px solid #000;padding:8px 10px;min-height:48px;margin-bottom:8px}
+        .box{border:1px solid #000;padding:8px 10px;min-height:48px;margin-bottom:8px;white-space:pre-wrap}
         @media print{.noprint{display:none}}
       </style></head><body>
       <div class="noprint" style="text-align:right;margin-bottom:10px;"><button onclick="window.print()" style="padding:8px 16px;font-size:14px;cursor:pointer;">🖨️ In phiếu A4</button></div>
       <p style="margin:0;text-align:center;"><b>TRƯỜNG PTDTNT THCS VÀ THPT AN GIANG 1 · TỔ TOÁN</b></p>
       <h1>PHIẾU SỔ THÍ NGHIỆM XÁC SUẤT (CHU TRÌNH DGMĐ)</h1>
-      <h2>${escapeHtml(def.title)}</h2>
-      <p><b>Lớp:</b> 10A1 &nbsp;&nbsp;&nbsp; <b>Nhóm:</b> ........... &nbsp;&nbsp;&nbsp; <b>Ngày thực hiện:</b> ....../....../2027</p>
+      <h2>${escapeHtml(def.title)}${cmp.modeNote ? " — " + escapeHtml(cmp.modeNote) : ""}</h2>
+      <p><b>Lớp:</b> 10A1 &nbsp;&nbsp;&nbsp; <b>Nhóm:</b> ........... &nbsp;&nbsp;&nbsp; <b>Ngày thực hiện:</b> ....../....../202...</p>
       <h3>1. Bước Dự đoán (2 tầng)</h3>
-      <div class="box">Đáp án chọn: <b>${escapeHtml(st.predictOpt || "........")}</b> · Lý do chọn: <b>${escapeHtml(st.predictReason || "........")}</b> ${escapeHtml(st.predictCustomReason)}</div>
+      <div class="box">Đáp án chọn: <b>${escapeHtml(st.predictOpt || "........")}</b>${reasonText ? " · Lý do: " + escapeHtml(reasonText) : (st.predictReason ? " · Lý do chọn: " + escapeHtml(st.predictReason) : "")}${st.predictCustomReason ? " — " + escapeHtml(st.predictCustomReason) : ""}</div>
       <h3>2 & 3. Bảng tổng hợp số liệu Gieo thật – Mô phỏng – Lý thuyết</h3>
       <table>
-        <thead><tr><th>Biến cố chính</th><th>Gieo thật (${mSum.totalTrials || st.manualPerGroup * 9} lần)</th><th>Mô phỏng (${st.simTotal || 10000} lần)</th><th>Xác suất lý thuyết</th></tr></thead>
+        <thead><tr><th>Biến cố chính</th><th>Gieo thật (${mSum.totalTrials || st.manualPerGroup * 9} lần)</th><th>${simColTitle}</th><th>Xác suất lý thuyết</th></tr></thead>
         <tbody><tr><td>${escapeHtml(tr.label)}</td><td style="text-align:center;">${manF}</td><td style="text-align:center;">${simF}</td><td style="text-align:center;">${st.theoryUnlocked ? formatPct(tr.exact, 2) : "HS tự điền"}</td></tr></tbody>
       </table>
       <h3>4. Báo cáo ba đối chiếu</h3>
@@ -1299,6 +1371,52 @@
     </body></html>`);
     win.document.close();
   }
+
+  // ==================== ĐỒNG BỘ DỮ LIỆU PHÒNG HỌC VÀO TRẠM ====================
+  function applyAggregatedRoomData(stationId, agg) {
+    const def = STATIONS[stationId];
+    const st = stationState[stationId];
+    if (!def || !st || !agg) return;
+
+    // 1. Nạp phân bố dự đoán các tổ vào Bước 1
+    def.predict.options.forEach((o) => {
+      st.voteCounts[o.key] = (agg.prediction && agg.prediction.voteCounts && agg.prediction.voteCounts[o.key]) || 0;
+    });
+
+    // 2. Nạp số liệu gieo thật của các tổ vào bảng 9 nhóm Bước 2
+    const itemsWithManual = (agg.items || []).filter((s) => s.manual && s.manual.trials > 0);
+    if (itemsWithManual.length > 0) {
+      const firstTrials = Number(itemsWithManual[0].manual.trials) || 60;
+      st.manualPerGroup = firstTrials;
+      st.manualGroups.forEach((g) => def.manual.series.forEach((s) => (g.vals[s.key] = "")));
+      itemsWithManual.slice(0, 9).forEach((sub, idx) => {
+        def.manual.series.forEach((s) => {
+          const val = (sub.manual.observed && sub.manual.observed[s.key]) || 0;
+          st.manualGroups[idx].vals[s.key] = val;
+        });
+      });
+      st.manualIsDemo = false;
+    }
+
+    activeTab = stationId;
+    activeStep = 2;
+    renderMain();
+  }
+
+  global.PROB_APP = {
+    getStationState: (id) => stationState[id] || null,
+    getActiveTab: () => activeTab,
+    switchTab: (tab) => {
+      activeTab = tab;
+      if (tab.startsWith("s")) activeStep = 1;
+      renderMain();
+    },
+    enterApp,
+    rerender: () => renderMain(false),
+    toast,
+    downloadCSV,
+    applyAggregatedRoomData
+  };
 
   // ==================== KHỞI ĐỘNG ỨNG DỤNG ====================
   function enterApp(targetTab) {
@@ -1328,6 +1446,19 @@
       btnEnterQuiz.onclick = (e) => {
         e.stopPropagation();
         enterApp("quiz");
+      };
+    }
+    const btnEnterRoom = document.getElementById("btnEnterRoom");
+    if (btnEnterRoom) {
+      btnEnterRoom.onclick = (e) => {
+        e.stopPropagation();
+        enterApp("room");
+      };
+    }
+    const btnRoomStatus = document.getElementById("btnRoomStatus");
+    if (btnRoomStatus) {
+      btnRoomStatus.onclick = () => {
+        enterApp("room");
       };
     }
 
@@ -1407,6 +1538,9 @@
     });
 
     renderMain();
+    if (global.PROB_ROOM_UI && typeof global.PROB_ROOM_UI.initRoomUI === "function") {
+      global.PROB_ROOM_UI.initRoomUI();
+    }
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => {
         if (activeTab.startsWith("s") && (activeStep === 2 || activeStep === 3)) {

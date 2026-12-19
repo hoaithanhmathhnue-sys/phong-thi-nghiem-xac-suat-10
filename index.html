@@ -4,23 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Phòng Thí Nghiệm Xác Suất 10 — Chu trình DGMĐ</title>
-  <link rel="icon" type="image/png" href="assets/logo-giaovienai.png" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo-to-toan.svg" />
   <meta name="description" content="Thiết kế và tổ chức Phòng thí nghiệm xác suất theo chu trình Dự đoán - Gieo thật - Mô phỏng - Đối chiếu trong dạy học xác suất lớp 10. Chạy ngoại tuyến 100%, không đăng nhập, không thu dữ liệu cá nhân." />
   <link rel="stylesheet" href="css/fonts.css" />
   <link rel="stylesheet" href="katex/katex.min.css" />
   <link rel="stylesheet" href="css/app.css" />
 </head>
 <body>
-  <!-- MÀN HÌNH MỞ MÀN (#splash) — BRANDING GIAOVIENAI CHUẨN -->
+  <!-- MÀN HÌNH MỞ MÀN (#splash) — HỒ SƠ SKKN TÁC GIẢ NGUYỄN MINH TRƯỜNG -->
   <div id="splash" role="dialog" aria-modal="true" aria-label="Phòng Thí Nghiệm Xác Suất 10">
     <div class="sp-grid-bg" aria-hidden="true"></div>
     <div class="sp-brand" onclick="event.stopPropagation()">
-      <a class="sp-logo-link" href="https://giaovienai.vercel.app/" target="_blank" rel="noopener noreferrer" title="Webtool AI dành cho giáo viên">
-        <img class="sp-logo" src="assets/logo-giaovienai.png" alt="Logo GIAOVIENAI" />
-      </a>
+      <div class="sp-logo-link" title="Tổ Toán — Trường PTDTNT THCS và THPT An Giang 1">
+        <img class="sp-logo" src="assets/logo-to-toan.svg" alt="Biểu trưng Tổ Toán THPT An Giang 1" />
+      </div>
       <div class="sp-brand-info">
-        <span class="sp-brand-lbl">Webtool AI dành cho giáo viên</span>
-        <a class="sp-brand-url" href="https://giaovienai.vercel.app/" target="_blank" rel="noopener noreferrer">https://giaovienai.vercel.app/</a>
+        <span class="sp-brand-lbl">Tổ Toán · THPT An Giang 1</span>
+        <span class="sp-brand-url">SKKN Toán 10 · Ngoại tuyến 100%</span>
       </div>
     </div>
 
@@ -38,6 +38,7 @@
       </div>
       <div class="sp-actions">
         <button id="btnEnterLab" class="sp-btn">VÀO PHÒNG THÍ NGHIỆM 3D (5 TRẠM)</button>
+        <button id="btnEnterRoom" class="sp-btn-sec">🏫 PHÒNG HỌC &amp; THU THẬP THEO TỔ</button>
         <button id="btnEnterQuiz" class="sp-btn-sec">LUYỆN TẬP &amp; NHẬP ĐỀ WORD (.DOCX)</button>
       </div>
       <div class="sp-meta">
@@ -51,13 +52,14 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand-mini" id="btnShowSplash" title="Mở lại màn hình giới thiệu">
-        <img src="assets/logo-giaovienai.png" alt="GIAOVIENAI" />
+        <img src="assets/logo-to-toan.svg" alt="Tổ Toán THPT An Giang 1" />
         <div>
           <div class="brand-mini-title">PHÒNG THÍ NGHIỆM XÁC SUẤT 10</div>
           <div class="brand-mini-sub">Chu trình DGMĐ · Trường PTDTNT THCS và THPT An Giang 1</div>
         </div>
       </div>
       <div class="top-tools no-print">
+        <button class="btn btn-sm" id="btnRoomStatus" title="Mở Phòng học Firebase / Chế độ Offline-Demo">⚪ Offline/Demo · Phòng học</button>
         <button class="btn btn-sm" id="btnProjector" title="Phóng lớn chữ cho máy chiếu/tivi">🖥️ Chiếu bảng</button>
         <button class="btn btn-sm" id="btnSound" title="Bật/tắt âm thanh (phím M)">🔊 Âm thanh</button>
         <button class="btn btn-sm" id="btnFullscreen" title="Toàn màn hình (phím F)">⛶ Toàn màn hình</button>
@@ -72,7 +74,8 @@
         <button class="station-btn" data-tab="s4"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 4h12v12a6 6 0 0 1-12 0V4Z"/><circle cx="10" cy="14" r="2" fill="#ef4444" stroke="none"/><circle cx="14.5" cy="13" r="2" fill="#3b82f6" stroke="none"/></svg>Trạm 4: Rút 2 bi 3D</button>
         <button class="station-btn" data-tab="s5"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Trạm 5: Ngày sinh 3D</button>
         <button class="station-btn cards-tab" data-tab="cards"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h6"/></svg>Thẻ ngộ nhận (<span id="cardsCountBadge">3</span>)</button>
-        <button class="station-btn quiz-tab" data-tab="quiz"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Luyện tập &amp; .docx</button>
+        <button class="station-btn room-tab" data-tab="room"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Phòng học<span id="roomTabBadge" class="room-nav-badge" style="display:none;">0</span></button>
+        <button class="station-btn quiz-tab" data-tab="quiz"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Luyện tập .docx</button>
       </div>
     </nav>
   </header>
@@ -96,6 +99,9 @@
   <script src="js/charts.js"></script>
   <script src="js/lab3d.js"></script>
   <script src="js/quiz-mode.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/firebase-room.js"></script>
+  <script src="js/room-ui.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

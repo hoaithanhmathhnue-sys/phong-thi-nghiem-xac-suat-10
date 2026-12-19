@@ -477,8 +477,10 @@
       const pCur = global.PROB_LAB.birthdayExactProb(n);
       return `
         <div class="notice notice-info" style="margin-top:10px;">
-          <b>Hướng dẫn bấm máy Casio fx-580VN X không bị Math ERROR:</b><br/>
-          Bấm trực tiếp $365^{${n}}$ sẽ tràn bộ nhớ máy tính. Thay vào đó, tính tích xác suất biến cố đối:
+          <b>Hướng dẫn bấm máy Casio fx-580VN X:</b><br/>
+          ${n <= 39
+            ? `Với $n = ${n}$, máy vẫn tính trực tiếp được $365^{${n}}$ vì còn nhỏ hơn $10^{100}$. Để dễ viết vào sổ, có thể tính tích xác suất biến cố đối:`
+            : `Với $n = ${n}$, $365^{${n}}$ vượt $10^{100}$ nên máy báo Math ERROR. Thay vào đó, tính tích xác suất biến cố đối:`}
           $$P(\\overline{A}) = \\prod_{k=0}^{${n - 1}} \\frac{365 - k}{365} = \\frac{365}{365}\\cdot\\frac{364}{365}\\cdots\\frac{${365 - n + 1}}{365} \\approx ${global.PROB_LAB.formatVN(1 - pCur, 4)}$$
           Từ đó $P(A) = 1 - P(\\overline{A}) \\approx ${global.PROB_LAB.formatVN(pCur, 4)}$. Đối chiếu hai lớp thực nghiệm: <b>10A1 (36 HS): ${global.PROB_LAB.formatPct(p36, 1)}</b> · <b>10A3 (35 HS): ${global.PROB_LAB.formatPct(p35, 1)}</b>.
         </div>

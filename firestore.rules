@@ -1,0 +1,550 @@
+rules_version = '2';
+
+// ============================================================================
+// BỘ QUY TẮC BẢO MẬT FIRESTORE (PROTOTYPE) — PHÒNG THÍ NGHIỆM XÁC SUẤT 10
+// Chu trình DGMĐ · 3 vai trò: Giáo viên chủ phòng | Tổ GV dự giờ | Tổ học sinh
+// ============================================================================
+//
+// Assumed Data Model:
+// ----------------------------------------------------------------------------
+// Collection: rooms/{roomId}
+//   - roomId: string (required, 6..64, == path roomId, immutable)
+//   - roomCode: string (required, 6..8, ^[A-Z0-9]{6,8}$, immutable)
+//   - className: string (required, 1..60)
+//   - roomTitle: string (required, 1..120)
+//   - schoolName: string (required, 0..120)
+//   - teacherId: string (required, 1..128, == auth.uid on create, immutable)
+//   - teacherName: string (required, 1..80)
+//   - coTeacherUids: list<string> (required, <= 10 items)
+//   - groups: list<string> (required, 1..24 items)
+//   - allowCustomGroup: bool (required)
+//   - active: bool (required)
+//   - acceptSubmissions: bool (required)
+//   - shareClassSummary: bool (required)
+//   - theoryLockPolicy: string (required, 'default-locked' | 'teacher-unlocked')
+//   - defaultManualTrials: int (required, 10..200)
+//   - createdAt: timestamp (required, == request.time on create, immutable)
+//   - updatedAt: timestamp (required, == request.time)
+//
+// Subcollection: rooms/{roomId}/private/{docId} (docId == 'teacherMeta')
+//   - roomId: string (required, == path roomId, immutable)
+//   - teacherId: string (required, == parent room teacherId, immutable)
+//   - observerCode: string (required, 6..8, ^[A-Z0-9]{6,8}$, != room.roomCode)
+//   - updatedAt: timestamp (required, == request.time)
+//
+// Collection: roomCodes/{code} (tra cứu mã tổ học sinh — chỉ get, cấm list)
+// Collection: observerCodes/{code} (tra cứu mã dự giờ chỉ đọc — chỉ get, cấm list)
+//   - code: string (required, == path code, ^[A-Z0-9]{6,8}$, immutable)
+//   - roomId: string (required, 6..64, immutable)
+//   - className: string (required, 1..60)
+//   - roomTitle: string (required, 1..120)
+//   - teacherId: string (required, == auth.uid, immutable)
+//   - active: bool (required)
+//   - updatedAt: timestamp (required, == request.time)
+//
+// Subcollection: rooms/{roomId}/members/{uid}
+//   - uid: string (required, == path uid == auth.uid, immutable)
+//   - roomId: string (required, == path roomId, immutable)
+//   - role: string (required, 'group' | 'observer', immutable)
+//   - accessCode: string (required, 6..8, ^[A-Z0-9]{6,8}$, immutable)
+//   - groupKey: string (required, 0..40; ^[a-z0-9-]{1,40}$ for 'group', '' for 'observer')
+//   - groupName: string (required, 1..60)
+//   - joinedAt: timestamp (required, == request.time on create, immutable)
+//   - updatedAt: timestamp (required, == request.time)
+//
+// Subcollection: rooms/{roomId}/submissions/{submissionId}
+//   Document ID: "${stationId}__${groupKey}" (chống tạo bản trùng)
+//   - submissionId: string (required, == path submissionId, immutable)
+//   - roomId: string (required, == path roomId, immutable)
+//   - className: string (required, 1..60)
+//   - stationId: string (required, 's1'..'s5', immutable)
+//   - stationShort: string (required, 1..60)
+//   - groupKey: string (required, ^[a-z0-9-]{1,40}$, immutable)
+//   - groupName: string (required, 1..60)
+//   - submitterUid: string (required, == auth.uid, immutable)
+//   - revision: int (required, 1..200; == 1 on create, == old + 1 on update)
+//   - prediction: map { option, reason, customReason, locked }
+//   - manual: map { trials, observed, freqs, isDemo }
+//   - simulation: map { total, hits, freqs, snapshots, mode4, classSize }
+//   - reflection: map { layer1, layer2, layer3, studentCalcInput, theoryUnlocked }
+//   - clientUpdatedIso: string (required, 0..40)
+//   - createdAt: timestamp (required, == request.time on create, immutable)
+//   - updatedAt: timestamp (required, == request.time)
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ==================== HELPER FUNCTIONS ====================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Giáo viên bắt buộc đăng nhập Google hoặc Email/Mật khẩu (không phải anonymous)
+    function isTeacherAccount() {
+      return isAuthenticated()
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function validString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function validCode(val) {
+      return val is string && val.matches('^[A-Z0-9]{6,8}$');
+    }
+
+    function validGroupKey(val) {
+      return val is string && val.matches('^[a-z0-9-]{1,40}$');
+    }
+
+    function validIntRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    function roomPath(roomId) {
+      return /databases/$(database)/documents/rooms/$(roomId);
+    }
+
+    function roomExists(roomId) {
+      return exists(roomPath(roomId));
+    }
+
+    function roomDoc(roomId) {
+      return get(roomPath(roomId)).data;
+    }
+
+    function isRoomOwner(roomId) {
+      return isTeacherAccount()
+        && roomExists(roomId)
+        && roomDoc(roomId).teacherId == request.auth.uid;
+    }
+
+    function isRoomTeacher(roomId) {
+      return isTeacherAccount()
+        && roomExists(roomId)
+        && (roomDoc(roomId).teacherId == request.auth.uid
+            || request.auth.uid in roomDoc(roomId).coTeacherUids);
+    }
+
+    function memberPath(roomId, uid) {
+      return /databases/$(database)/documents/rooms/$(roomId)/members/$(uid);
+    }
+
+    function isRoomMember(roomId) {
+      return isAuthenticated() && exists(memberPath(roomId, request.auth.uid));
+    }
+
+    function memberDoc(roomId) {
+      return get(memberPath(roomId, request.auth.uid)).data;
+    }
+
+    function isRoomObserver(roomId) {
+      return isRoomMember(roomId) && memberDoc(roomId).role == 'observer';
+    }
+
+    function isRoomGroupMember(roomId) {
+      return isRoomMember(roomId) && memberDoc(roomId).role == 'group';
+    }
+
+    // ==================== DOMAIN VALIDATORS ====================
+    function isValidRoom(data, roomId) {
+      return hasOnlyAllowedFields(data, [
+          'roomId', 'roomCode', 'className', 'roomTitle', 'schoolName',
+          'teacherId', 'teacherName', 'coTeacherUids', 'groups',
+          'allowCustomGroup', 'active', 'acceptSubmissions', 'shareClassSummary',
+          'theoryLockPolicy', 'defaultManualTrials', 'createdAt', 'updatedAt'
+        ])
+        && hasRequiredFields(data, [
+          'roomId', 'roomCode', 'className', 'roomTitle', 'schoolName',
+          'teacherId', 'teacherName', 'coTeacherUids', 'groups',
+          'allowCustomGroup', 'active', 'acceptSubmissions', 'shareClassSummary',
+          'theoryLockPolicy', 'defaultManualTrials', 'createdAt', 'updatedAt'
+        ])
+        && data.roomId == roomId
+        && validString(data.roomId, 6, 64)
+        && validCode(data.roomCode)
+        && validString(data.className, 1, 60)
+        && validString(data.roomTitle, 1, 120)
+        && validString(data.schoolName, 0, 120)
+        && validString(data.teacherId, 1, 128)
+        && validString(data.teacherName, 1, 80)
+        && data.coTeacherUids is list && data.coTeacherUids.size() <= 10
+        && data.groups is list && data.groups.size() >= 1 && data.groups.size() <= 24
+        && data.allowCustomGroup is bool
+        && data.active is bool
+        && data.acceptSubmissions is bool
+        && data.shareClassSummary is bool
+        && data.theoryLockPolicy in ['default-locked', 'teacher-unlocked']
+        && validIntRange(data.defaultManualTrials, 10, 200)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPrivateMeta(data, roomId) {
+      return hasOnlyAllowedFields(data, ['roomId', 'teacherId', 'observerCode', 'updatedAt'])
+        && hasRequiredFields(data, ['roomId', 'teacherId', 'observerCode', 'updatedAt'])
+        && data.roomId == roomId
+        && data.teacherId == roomDoc(roomId).teacherId
+        && validCode(data.observerCode)
+        && data.observerCode != roomDoc(roomId).roomCode
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCodeEntry(data, code) {
+      return validCode(code)
+        && hasOnlyAllowedFields(data, [
+          'code', 'roomId', 'className', 'roomTitle', 'teacherId', 'active', 'updatedAt'
+        ])
+        && hasRequiredFields(data, [
+          'code', 'roomId', 'className', 'roomTitle', 'teacherId', 'active', 'updatedAt'
+        ])
+        && data.code == code
+        && validString(data.roomId, 6, 64)
+        && validString(data.className, 1, 60)
+        && validString(data.roomTitle, 1, 120)
+        && validString(data.teacherId, 1, 128)
+        && data.active is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidMember(data, roomId, uid) {
+      let validGroupRole = data.role == 'group'
+        && data.accessCode == roomDoc(roomId).roomCode
+        && exists(/databases/$(database)/documents/roomCodes/$(data.accessCode))
+        && get(/databases/$(database)/documents/roomCodes/$(data.accessCode)).data.roomId == roomId
+        && get(/databases/$(database)/documents/roomCodes/$(data.accessCode)).data.active == true
+        && validGroupKey(data.groupKey);
+
+      let validObserverRole = data.role == 'observer'
+        && exists(/databases/$(database)/documents/observerCodes/$(data.accessCode))
+        && get(/databases/$(database)/documents/observerCodes/$(data.accessCode)).data.roomId == roomId
+        && get(/databases/$(database)/documents/observerCodes/$(data.accessCode)).data.active == true
+        && data.groupKey == '';
+
+      return hasOnlyAllowedFields(data, [
+          'uid', 'roomId', 'role', 'accessCode', 'groupKey', 'groupName', 'joinedAt', 'updatedAt'
+        ])
+        && hasRequiredFields(data, [
+          'uid', 'roomId', 'role', 'accessCode', 'groupKey', 'groupName', 'joinedAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && data.roomId == roomId
+        && validCode(data.accessCode)
+        && validString(data.groupName, 1, 60)
+        && data.joinedAt is timestamp
+        && data.updatedAt == request.time
+        && (validGroupRole || validObserverRole);
+    }
+
+    function isValidPrediction(p) {
+      return p is map
+        && hasOnlyAllowedFields(p, ['option', 'reason', 'customReason', 'locked'])
+        && hasRequiredFields(p, ['option', 'reason', 'customReason', 'locked'])
+        && p.option in ['', 'A', 'B', 'C']
+        && p.reason in ['', '1', '2', '3', '4']
+        && validString(p.customReason, 0, 400)
+        && p.locked is bool;
+    }
+
+    function validNumberRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function validOptionalIntMapKey(m, key, minVal, maxVal) {
+      return !(key in m) || validIntRange(m[key], minVal, maxVal);
+    }
+
+    function validOptionalFreqMapKey(m, key) {
+      return !(key in m) || validNumberRange(m[key], 0, 1);
+    }
+
+    function validManualObservedMap(m) {
+      return m is map
+        && m.size() <= 5
+        && m.keys().hasOnly(['sn', 'sum7', 'sum6', 'sum10', 'sum9', 'b1Red', 'b2Red', 'bothRed', 'match'])
+        && validOptionalIntMapKey(m, 'sn', 0, 5000)
+        && validOptionalIntMapKey(m, 'sum7', 0, 5000)
+        && validOptionalIntMapKey(m, 'sum6', 0, 5000)
+        && validOptionalIntMapKey(m, 'sum10', 0, 5000)
+        && validOptionalIntMapKey(m, 'sum9', 0, 5000)
+        && validOptionalIntMapKey(m, 'b1Red', 0, 5000)
+        && validOptionalIntMapKey(m, 'b2Red', 0, 5000)
+        && validOptionalIntMapKey(m, 'bothRed', 0, 5000)
+        && validOptionalIntMapKey(m, 'match', 0, 5000);
+    }
+
+    function validManualFreqMap(m) {
+      return m is map
+        && m.size() <= 5
+        && m.keys().hasOnly(['sn', 'sum7', 'sum6', 'sum10', 'sum9', 'b1Red', 'b2Red', 'bothRed', 'match'])
+        && validOptionalFreqMapKey(m, 'sn')
+        && validOptionalFreqMapKey(m, 'sum7')
+        && validOptionalFreqMapKey(m, 'sum6')
+        && validOptionalFreqMapKey(m, 'sum10')
+        && validOptionalFreqMapKey(m, 'sum9')
+        && validOptionalFreqMapKey(m, 'b1Red')
+        && validOptionalFreqMapKey(m, 'b2Red')
+        && validOptionalFreqMapKey(m, 'bothRed')
+        && validOptionalFreqMapKey(m, 'match');
+    }
+
+    function validSimHitsMap(m) {
+      return m is map
+        && m.size() <= 5
+        && m.keys().hasOnly(['oneHoneT', 'sum7', 'sum6', 'sum10', 'sum9', 'b1Red', 'b2Red', 'bothRed', 'match'])
+        && validOptionalIntMapKey(m, 'oneHoneT', 0, 500000)
+        && validOptionalIntMapKey(m, 'sum7', 0, 500000)
+        && validOptionalIntMapKey(m, 'sum6', 0, 500000)
+        && validOptionalIntMapKey(m, 'sum10', 0, 500000)
+        && validOptionalIntMapKey(m, 'sum9', 0, 500000)
+        && validOptionalIntMapKey(m, 'b1Red', 0, 500000)
+        && validOptionalIntMapKey(m, 'b2Red', 0, 500000)
+        && validOptionalIntMapKey(m, 'bothRed', 0, 500000)
+        && validOptionalIntMapKey(m, 'match', 0, 500000);
+    }
+
+    function validSimFreqMap(m) {
+      return m is map
+        && m.size() <= 5
+        && m.keys().hasOnly(['oneHoneT', 'sum7', 'sum6', 'sum10', 'sum9', 'b1Red', 'b2Red', 'bothRed', 'match'])
+        && validOptionalFreqMapKey(m, 'oneHoneT')
+        && validOptionalFreqMapKey(m, 'sum7')
+        && validOptionalFreqMapKey(m, 'sum6')
+        && validOptionalFreqMapKey(m, 'sum10')
+        && validOptionalFreqMapKey(m, 'sum9')
+        && validOptionalFreqMapKey(m, 'b1Red')
+        && validOptionalFreqMapKey(m, 'b2Red')
+        && validOptionalFreqMapKey(m, 'bothRed')
+        && validOptionalFreqMapKey(m, 'match');
+    }
+
+    function validSnapshotsMap(snaps) {
+      return snaps is map
+        && snaps.size() <= 4
+        && snaps.keys().hasOnly(['100', '1000', '10000', '50000'])
+        && (!('100' in snaps) || validSimFreqMap(snaps['100']))
+        && (!('1000' in snaps) || validSimFreqMap(snaps['1000']))
+        && (!('10000' in snaps) || validSimFreqMap(snaps['10000']))
+        && (!('50000' in snaps) || validSimFreqMap(snaps['50000']));
+    }
+
+    function isValidManual(m) {
+      return m is map
+        && hasOnlyAllowedFields(m, ['trials', 'observed', 'freqs', 'isDemo'])
+        && hasRequiredFields(m, ['trials', 'observed', 'freqs', 'isDemo'])
+        && validIntRange(m.trials, 0, 5000)
+        && validManualObservedMap(m.observed)
+        && validManualFreqMap(m.freqs)
+        && m.isDemo is bool;
+    }
+
+    function isValidSimulation(s) {
+      return s is map
+        && hasOnlyAllowedFields(s, ['total', 'hits', 'freqs', 'snapshots', 'mode4', 'classSize'])
+        && hasRequiredFields(s, ['total', 'hits', 'freqs', 'snapshots', 'mode4', 'classSize'])
+        && validIntRange(s.total, 0, 500000)
+        && validSimHitsMap(s.hits)
+        && validSimFreqMap(s.freqs)
+        && validSnapshotsMap(s.snapshots)
+        && s.mode4 in ['', '4A', '4B']
+        && validIntRange(s.classSize, 0, 60);
+    }
+
+    function isValidReflection(r) {
+      return r is map
+        && hasOnlyAllowedFields(r, ['layer1', 'layer2', 'layer3', 'studentCalcInput', 'theoryUnlocked'])
+        && hasRequiredFields(r, ['layer1', 'layer2', 'layer3', 'studentCalcInput', 'theoryUnlocked'])
+        && validString(r.layer1, 0, 1000)
+        && validString(r.layer2, 0, 1000)
+        && validString(r.layer3, 0, 1000)
+        && validString(r.studentCalcInput, 0, 60)
+        && r.theoryUnlocked is bool;
+    }
+
+    function isValidSubmission(data, roomId, submissionId) {
+      return hasOnlyAllowedFields(data, [
+          'submissionId', 'roomId', 'className', 'stationId', 'stationShort',
+          'groupKey', 'groupName', 'submitterUid', 'revision',
+          'prediction', 'manual', 'simulation', 'reflection',
+          'clientUpdatedIso', 'createdAt', 'updatedAt'
+        ])
+        && hasRequiredFields(data, [
+          'submissionId', 'roomId', 'className', 'stationId', 'stationShort',
+          'groupKey', 'groupName', 'submitterUid', 'revision',
+          'prediction', 'manual', 'simulation', 'reflection',
+          'clientUpdatedIso', 'createdAt', 'updatedAt'
+        ])
+        && data.stationId in ['s1', 's2', 's3', 's4', 's5']
+        && validGroupKey(data.groupKey)
+        && submissionId == data.stationId + '__' + data.groupKey
+        && data.submissionId == submissionId
+        && data.roomId == roomId
+        && validString(data.className, 1, 60)
+        && validString(data.stationShort, 1, 60)
+        && validString(data.groupName, 1, 60)
+        && validString(data.submitterUid, 1, 128)
+        && validIntRange(data.revision, 1, 200)
+        && isValidPrediction(data.prediction)
+        && isValidManual(data.manual)
+        && isValidSimulation(data.simulation)
+        && isValidReflection(data.reflection)
+        && validString(data.clientUpdatedIso, 0, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // ==================== 1. MÃ PHÒNG TỔ HỌC SINH ====================
+    match /roomCodes/{code} {
+      // Chỉ cho tra cứu đúng mã (get), cấm liệt kê (list)
+      allow get: if isAuthenticated();
+      allow list: if false;
+      allow create: if isTeacherAccount()
+        && isValidCodeEntry(request.resource.data, code)
+        && request.resource.data.teacherId == request.auth.uid
+        && isRoomOwner(request.resource.data.roomId);
+      allow update: if isTeacherAccount()
+        && resource.data.teacherId == request.auth.uid
+        && isValidCodeEntry(request.resource.data, code)
+        && request.resource.data.code == resource.data.code
+        && request.resource.data.roomId == resource.data.roomId
+        && request.resource.data.teacherId == resource.data.teacherId;
+      allow delete: if isTeacherAccount() && resource.data.teacherId == request.auth.uid;
+    }
+
+    // ==================== 2. MÃ DỰ GIỜ TỔ GIÁO VIÊN (CHỈ ĐỌC) ====================
+    match /observerCodes/{code} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+      allow create: if isTeacherAccount()
+        && isValidCodeEntry(request.resource.data, code)
+        && request.resource.data.teacherId == request.auth.uid
+        && isRoomOwner(request.resource.data.roomId);
+      allow update: if isTeacherAccount()
+        && resource.data.teacherId == request.auth.uid
+        && isValidCodeEntry(request.resource.data, code)
+        && request.resource.data.code == resource.data.code
+        && request.resource.data.roomId == resource.data.roomId
+        && request.resource.data.teacherId == resource.data.teacherId;
+      allow delete: if isTeacherAccount() && resource.data.teacherId == request.auth.uid;
+    }
+
+    // ==================== 3. PHÒNG HỌC & DỮ LIỆU BÊN TRONG ====================
+    match /rooms/{roomId} {
+      // Tổ HS / Tổ GV dự giờ cần get thông tin phòng (không chứa observerCode) sau khi tra cứu mã
+      allow get: if isAuthenticated();
+      // Chỉ GV xem được danh sách phòng do chính mình sở hữu / đồng giảng
+      allow list: if isTeacherAccount()
+        && (resource.data.teacherId == request.auth.uid
+            || request.auth.uid in resource.data.coTeacherUids);
+      allow create: if isTeacherAccount()
+        && request.resource.data.teacherId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && isValidRoom(request.resource.data, roomId);
+      allow update: if isTeacherAccount()
+        && resource.data.teacherId == request.auth.uid
+        && isValidRoom(request.resource.data, roomId)
+        && request.resource.data.roomId == resource.data.roomId
+        && request.resource.data.roomCode == resource.data.roomCode
+        && request.resource.data.teacherId == resource.data.teacherId
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isTeacherAccount() && resource.data.teacherId == request.auth.uid;
+
+      // ---------- 3a. Thông tin riêng tư của Giáo viên (chứa observerCode) ----------
+      match /private/{docId} {
+        allow get: if isRoomTeacher(roomId);
+        allow list: if false;
+        allow create: if docId == 'teacherMeta'
+          && isRoomOwner(roomId)
+          && isValidPrivateMeta(request.resource.data, roomId);
+        allow update: if docId == 'teacherMeta'
+          && isRoomOwner(roomId)
+          && isValidPrivateMeta(request.resource.data, roomId)
+          && request.resource.data.roomId == resource.data.roomId
+          && request.resource.data.teacherId == resource.data.teacherId;
+        allow delete: if isRoomOwner(roomId);
+      }
+
+      // ---------- 3b. Thành viên tham gia phòng (group / observer) ----------
+      match /members/{uid} {
+        allow get: if isRoomTeacher(roomId) || (isAuthenticated() && request.auth.uid == uid);
+        allow list: if isRoomTeacher(roomId);
+        allow create: if isAuthenticated()
+          && request.auth.uid == uid
+          && roomExists(roomId)
+          && roomDoc(roomId).active == true
+          && request.resource.data.joinedAt == request.time
+          && isValidMember(request.resource.data, roomId, uid);
+        allow update: if isAuthenticated()
+          && request.auth.uid == uid
+          && roomExists(roomId)
+          && roomDoc(roomId).active == true
+          && isValidMember(request.resource.data, roomId, uid)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.roomId == resource.data.roomId
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.accessCode == resource.data.accessCode
+          && request.resource.data.joinedAt == resource.data.joinedAt;
+        allow delete: if isRoomTeacher(roomId) || (isAuthenticated() && request.auth.uid == uid);
+      }
+
+      // ---------- 3c. Kết quả thí nghiệm từng tổ (ID = stationId__groupKey) ----------
+      match /submissions/{submissionId} {
+        // GV chủ phòng & Tổ GV dự giờ: đọc toàn bộ;
+        // Tổ HS: đọc bài mình (kể cả kiểm tra trước khi tạo khi doc chưa tồn tại) + đọc cả lớp khi GV bật shareClassSummary
+        allow get: if isRoomTeacher(roomId)
+          || isRoomObserver(roomId)
+          || (isRoomGroupMember(roomId)
+              && (resource == null
+                  || resource.data.submitterUid == request.auth.uid
+                  || roomDoc(roomId).shareClassSummary == true));
+
+        allow list: if isRoomTeacher(roomId)
+          || isRoomObserver(roomId)
+          || (isRoomGroupMember(roomId)
+              && (resource.data.submitterUid == request.auth.uid
+                  || roomDoc(roomId).shareClassSummary == true));
+
+        // Chỉ Tổ học sinh (KHÔNG phải observer) được nộp bài của chính tổ mình khi phòng đang mở
+        allow create: if isRoomGroupMember(roomId)
+          && roomDoc(roomId).active == true
+          && roomDoc(roomId).acceptSubmissions == true
+          && request.resource.data.submitterUid == request.auth.uid
+          && request.resource.data.groupKey == memberDoc(roomId).groupKey
+          && request.resource.data.revision == 1
+          && request.resource.data.createdAt == request.time
+          && isValidSubmission(request.resource.data, roomId, submissionId);
+
+        // Chỉ chính tổ đã tạo (submitterUid khớp) được cập nhật lại, tăng revision đúng +1, không tạo bản trùng
+        allow update: if isRoomGroupMember(roomId)
+          && roomDoc(roomId).active == true
+          && roomDoc(roomId).acceptSubmissions == true
+          && resource.data.submitterUid == request.auth.uid
+          && request.resource.data.submitterUid == resource.data.submitterUid
+          && request.resource.data.submissionId == resource.data.submissionId
+          && request.resource.data.roomId == resource.data.roomId
+          && request.resource.data.stationId == resource.data.stationId
+          && request.resource.data.groupKey == resource.data.groupKey
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.revision == resource.data.revision + 1
+          && isValidSubmission(request.resource.data, roomId, submissionId);
+
+        // Chỉ Giáo viên chủ phòng / đồng giảng mới có quyền xóa bản ghi (cấm Tổ HS và Tổ GV dự giờ xóa)
+        allow delete: if isRoomTeacher(roomId);
+      }
+    }
+
+    // ==================== MẶC ĐỊNH TỪ CHỐI TOÀN BỘ PHẦN CÒN LẠI ====================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
