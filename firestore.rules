@@ -500,17 +500,20 @@ service cloud.firestore {
       match /submissions/{submissionId} {
         // GV chủ phòng & Tổ GV dự giờ: đọc toàn bộ;
         // Tổ HS: đọc bài mình (kể cả kiểm tra trước khi tạo khi doc chưa tồn tại) + đọc cả lớp khi GV bật shareClassSummary
+        // (Sửa 19/12/2026) Tổ HS đọc được bài của TỔ MÌNH theo groupKey — kể cả bài do máy/tab trước của tổ gửi
         allow get: if isRoomTeacher(roomId)
           || isRoomObserver(roomId)
           || (isRoomGroupMember(roomId)
               && (resource == null
                   || resource.data.submitterUid == request.auth.uid
+                  || resource.data.groupKey == memberDoc(roomId).groupKey
                   || roomDoc(roomId).shareClassSummary == true));
 
         allow list: if isRoomTeacher(roomId)
           || isRoomObserver(roomId)
           || (isRoomGroupMember(roomId)
               && (resource.data.submitterUid == request.auth.uid
+                  || resource.data.groupKey == memberDoc(roomId).groupKey
                   || roomDoc(roomId).shareClassSummary == true));
 
         // Chỉ Tổ học sinh (KHÔNG phải observer) được nộp bài của chính tổ mình khi phòng đang mở
@@ -523,11 +526,13 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time
           && isValidSubmission(request.resource.data, roomId, submissionId);
 
-        // Chỉ chính tổ đã tạo (submitterUid khớp) được cập nhật lại, tăng revision đúng +1, không tạo bản trùng
+        // Chỉ chính tổ đó được cập nhật lại (máy đã gửi, HOẶC máy/tab khác đã vào phòng đúng tên tổ đó),
+        // tăng revision đúng +1, không tạo bản trùng, giữ nguyên submitterUid gốc
         allow update: if isRoomGroupMember(roomId)
           && roomDoc(roomId).active == true
           && roomDoc(roomId).acceptSubmissions == true
-          && resource.data.submitterUid == request.auth.uid
+          && (resource.data.submitterUid == request.auth.uid
+              || resource.data.groupKey == memberDoc(roomId).groupKey)
           && request.resource.data.submitterUid == resource.data.submitterUid
           && request.resource.data.submissionId == resource.data.submissionId
           && request.resource.data.roomId == resource.data.roomId

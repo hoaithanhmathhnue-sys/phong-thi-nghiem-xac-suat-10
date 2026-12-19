@@ -839,14 +839,12 @@
 
         db.submissions[roomId] = db.submissions[roomId] || {};
         const existing = db.submissions[roomId][payload.submissionId];
-        if (existing && existing.submitterUid !== uid) {
-          throw new Error("Tên tổ này đã có thiết bị khác gửi kết quả. Vui lòng chọn đúng tổ của mình hoặc báo giáo viên.");
-        }
+        // Cùng tổ (đã khớp groupKey ở trên) được cập nhật tiếp từ máy/tab khác — giống Firestore Rules
 
         const now = new Date().toISOString();
         const saved = {
           ...payload,
-          submitterUid: uid,
+          submitterUid: existing ? existing.submitterUid || uid : uid,
           revision: existing ? (existing.revision || 1) + 1 : 1,
           createdAt: existing ? existing.createdAt : now,
           updatedAt: now
@@ -881,13 +879,19 @@
           let subs = Object.values((db.submissions && db.submissions[roomId]) || {});
           // Enforce đúng quyền đọc như Firestore Rules: nếu GV tắt chia sẻ tổng hợp lớp, tổ HS chỉ thấy bài của mình
           if (role === "group" && room && !room.shareClassSummary) {
-            subs = subs.filter((s) => s.submitterUid === uid);
+            const me = db.members && db.members[roomId] && db.members[roomId][uid];
+            const myKey = me ? me.groupKey : "";
+            subs = subs.filter((s) => s.submitterUid === uid || (myKey && s.groupKey === myKey));
           }
-          const sig = JSON.stringify({ room, subs });
+          const members = role === "teacher"
+            ? Object.values((db.members && db.members[roomId]) || {})
+            : [];
+          const sig = JSON.stringify({ room, subs, members });
           if (sig === lastSig) return;
           lastSig = sig;
           if (callbacks.onRoom) callbacks.onRoom(room);
           if (callbacks.onSubmissions) callbacks.onSubmissions(subs);
+          if (role === "teacher" && callbacks.onMembers) callbacks.onMembers(members);
         };
 
         const onStorage = (e) => {
@@ -913,29 +917,65 @@
   }
 
   // ==================== ADAPTER 2: FIREBASE FIRESTORE THẬT (ESM NẠP ĐỘNG) ====================
-  function createFirebaseAdapter(config) {
+  // opts.appName     : tên app Firebase (khóa lưu phiên đăng nhập gắn với tên app)
+  // opts.persistence : "local" (GV — nhớ đăng nhập qua các tab) | "session" (Tổ HS / dự giờ — mỗi tab một phiên ẩn danh riêng)
+  function createFirebaseAdapter(config, opts) {
+    const appName = (opts && opts.appName) || "ptn-xac-suat-10";
+    const persistence = (opts && opts.persistence) || "local";
     let sdk = null;
+    let sdkPromise = null;
     let app = null;
     let auth = null;
     let db = null;
 
-    async function ensureSDK() {
-      if (sdk && db && auth) return sdk;
+    async function loadSDK() {
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         throw new Error("Thiết bị đang ngoại tuyến (không có kết nối Internet).");
       }
-      const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VER}`;
+      const base = global.PTN_FIREBASE_SDK_BASE || `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VER}`;
       const [appMod, authMod, fsMod] = await Promise.all([
         import(`${base}/firebase-app.js`),
         import(`${base}/firebase-auth.js`),
         import(`${base}/firebase-firestore.js`)
       ]);
-      sdk = { appMod, authMod, fsMod };
       const existingApps = appMod.getApps ? appMod.getApps() : [];
-      app = existingApps.find((a) => a.name === "ptn-xac-suat-10") || appMod.initializeApp(config, "ptn-xac-suat-10");
-      auth = authMod.getAuth(app);
+      app = existingApps.find((a) => a.name === appName) || appMod.initializeApp(config, appName);
+      if (persistence === "session" && typeof authMod.initializeAuth === "function") {
+        try {
+          auth = authMod.initializeAuth(app, { persistence: authMod.browserSessionPersistence });
+        } catch (_e) {
+          auth = authMod.getAuth(app);
+        }
+      } else {
+        auth = authMod.getAuth(app);
+      }
+      // BẮT BUỘC chờ Firebase khôi phục phiên đăng nhập cũ (sau khi tải lại trang).
+      // Nếu không chờ: currentUser tạm thời = null → tổ bị cấp UID ẩn danh MỚI (mất tư cách thành viên,
+      // gửi bài bị từ chối) và GV không gắn được bộ lắng nghe dữ liệu phòng.
+      if (typeof auth.authStateReady === "function") {
+        await auth.authStateReady();
+      } else {
+        await new Promise((resolve) => {
+          const off = authMod.onAuthStateChanged(auth, () => {
+            off();
+            resolve();
+          });
+        });
+      }
       db = fsMod.getFirestore(app);
+      sdk = { appMod, authMod, fsMod };
       return sdk;
+    }
+
+    async function ensureSDK() {
+      if (sdk && db && auth) return sdk;
+      if (!sdkPromise) {
+        sdkPromise = loadSDK().catch((err) => {
+          sdkPromise = null;
+          throw err;
+        });
+      }
+      return sdkPromise;
     }
 
     function currentUser() {
@@ -1220,7 +1260,8 @@
         const ts = fsMod.serverTimestamp();
         const data = {
           ...payload,
-          submitterUid: uid,
+          // Giữ nguyên UID của lần gửi đầu (rules cấm đổi) — máy/tab mới cùng tổ vẫn cập nhật được
+          submitterUid: existing.exists() ? (existing.data().submitterUid || uid) : uid,
           revision: existing.exists() ? (Number(existing.data().revision) || 1) + 1 : 1,
           createdAt: existing.exists() ? existing.data().createdAt : ts,
           updatedAt: ts
@@ -1268,32 +1309,71 @@
             unsubs.push(uRoom);
 
             const subCol = fsMod.collection(db, "rooms", roomId, "submissions");
-            const subQuery = role === "group" && callbacks.restrictOwnOnly
-              ? fsMod.query(subCol, fsMod.where("submitterUid", "==", uid))
-              : subCol;
-            const uSubs = fsMod.onSnapshot(
-              subQuery,
-              (snap) => {
-                const list = [];
-                snap.forEach((d) => list.push({ submissionId: d.id, ...d.data() }));
-                if (callbacks.onSubmissions) callbacks.onSubmissions(list);
-              },
-              (err) => {
-                // Nếu GV vừa tắt shareClassSummary, fallback tự động sang lắng nghe chỉ bài của tổ mình
-                if (role === "group" && err && err.code === "permission-denied" && !callbacks.restrictOwnOnly) {
-                  const ownQ = fsMod.query(subCol, fsMod.where("submitterUid", "==", uid));
-                  const uOwn = fsMod.onSnapshot(ownQ, (snap) => {
-                    const list = [];
-                    snap.forEach((d) => list.push({ submissionId: d.id, ...d.data() }));
-                    if (callbacks.onSubmissions) callbacks.onSubmissions(list);
-                  });
-                  unsubs.push(uOwn);
-                  return;
+            const emitList = (snap) => {
+              const list = [];
+              snap.forEach((d) => list.push({ submissionId: d.id, ...d.data() }));
+              if (callbacks.onSubmissions) callbacks.onSubmissions(list);
+            };
+            // Tổ HS khi GV tắt chia sẻ tổng hợp: nghe bài của TỔ MÌNH (theo groupKey — gồm cả bài do máy/tab trước của tổ gửi),
+            // nếu bộ rules cũ chưa cho thì lùi về nghe theo submitterUid.
+            const listenOwnOnly = () => {
+              const gk = callbacks.groupKey ? slugifyGroupKey(callbacks.groupKey) : "";
+              const byUid = () => {
+                const u = fsMod.onSnapshot(
+                  fsMod.query(subCol, fsMod.where("submitterUid", "==", uid)),
+                  emitList,
+                  (e2) => callbacks.onError && callbacks.onError(e2)
+                );
+                unsubs.push(u);
+              };
+              if (!gk) return byUid();
+              const uGk = fsMod.onSnapshot(
+                fsMod.query(subCol, fsMod.where("groupKey", "==", gk)),
+                emitList,
+                (e1) => {
+                  if (e1 && e1.code === "permission-denied") byUid();
+                  else if (callbacks.onError) callbacks.onError(e1);
                 }
-                if (callbacks.onError) callbacks.onError(err);
-              }
-            );
-            unsubs.push(uSubs);
+              );
+              unsubs.push(uGk);
+            };
+
+            if (role === "group" && callbacks.restrictOwnOnly) {
+              listenOwnOnly();
+            } else {
+              const uSubs = fsMod.onSnapshot(
+                subCol,
+                (snap) => {
+                  if (callbacks.onOk) callbacks.onOk();
+                  emitList(snap);
+                },
+                (err) => {
+                  // Nếu GV vừa tắt shareClassSummary, fallback tự động sang lắng nghe chỉ bài của tổ mình
+                  if (role === "group" && err && err.code === "permission-denied") {
+                    listenOwnOnly();
+                    return;
+                  }
+                  if (callbacks.onError) callbacks.onError(err);
+                }
+              );
+              unsubs.push(uSubs);
+            }
+
+            // GV chủ phòng: nghe danh sách tổ đã vào phòng (kể cả tổ CHƯA gửi bài trạm nào)
+            if (role === "teacher" && callbacks.onMembers) {
+              const uMem = fsMod.onSnapshot(
+                fsMod.collection(db, "rooms", roomId, "members"),
+                (snap) => {
+                  const list = [];
+                  snap.forEach((d) => list.push({ uid: d.id, ...d.data() }));
+                  callbacks.onMembers(list);
+                },
+                (err) => {
+                  if (callbacks.onError) callbacks.onError(err);
+                }
+              );
+              unsubs.push(uMem);
+            }
           })
           .catch((err) => {
             if (callbacks.onError) callbacks.onError(err);
@@ -1312,7 +1392,11 @@
   // ==================== BỘ ĐIỀU PHỐI ROOM SERVICE (SINGLETON) ====================
   const listeners = new Set();
   const demoAdapter = createLocalDemoAdapter();
+  // 2 phiên Firebase tách biệt để GV và Tổ HS mở chung 1 trình duyệt (2 tab) không giẫm lên đăng nhập của nhau:
+  //   fbAdapter        : Giáo viên (Google / Email) — nhớ đăng nhập lâu dài
+  //   fbStudentAdapter : Tổ HS + Tổ GV dự giờ (ẩn danh) — mỗi tab một UID riêng, giữ nguyên khi tải lại trang
   let fbAdapter = null;
+  let fbStudentAdapter = null;
   let activeUnsub = null;
 
   const state = {
@@ -1327,6 +1411,7 @@
     room: null,
     teacherRooms: [],
     submissions: [],
+    members: [], // Chỉ GV chủ phòng: danh sách tổ / người dự giờ đã vào phòng
     pendingCount: loadPendingQueue().length
   };
 
@@ -1366,11 +1451,17 @@
     return () => listeners.delete(fn);
   }
 
-  function getActiveAdapter() {
+  function adapterFor(role) {
     if (state.backendMode === "firebase" && fbAdapter && state.firebaseStatus === "connected") {
+      if (role === "group" || role === "observer") return fbStudentAdapter || fbAdapter;
       return fbAdapter;
     }
     return demoAdapter;
+  }
+
+  // Mặc định = phiên Giáo viên
+  function getActiveAdapter() {
+    return adapterFor("teacher");
   }
 
   function stopRoomSubscription() {
@@ -1380,10 +1471,21 @@
     }
   }
 
+  function describeSyncError(err) {
+    const code = err && err.code ? String(err.code) : "";
+    const msg = err && err.message ? err.message : String(err || "Lỗi đồng bộ");
+    if (code === "permission-denied" || /insufficient permissions/i.test(msg)) {
+      return "Firestore từ chối quyền đọc/ghi (permission-denied). Kiểm tra: đã Publish bản firestore.rules mới nhất trên Firebase Console chưa, và tài khoản đang mở phòng có đúng là GV chủ phòng không.";
+    }
+    return msg;
+  }
+
   function attachRoomSubscription(roomId, uid, role) {
     stopRoomSubscription();
-    const adapter = getActiveAdapter();
+    state.members = [];
+    const adapter = adapterFor(role);
     activeUnsub = adapter.subscribeRoom(roomId, uid, role, {
+      groupKey: role === "group" && state.session ? state.session.groupKey : "",
       onRoom(room) {
         state.room = room;
         notify();
@@ -1392,8 +1494,18 @@
         state.submissions = subs || [];
         notify();
       },
+      onMembers(list) {
+        state.members = list || [];
+        notify();
+      },
+      onOk() {
+        if (state.firebaseError) {
+          state.firebaseError = "";
+          notify();
+        }
+      },
       onError(err) {
-        state.firebaseError = err && err.message ? err.message : String(err || "Lỗi đồng bộ");
+        state.firebaseError = describeSyncError(err);
         notify();
       }
     });
@@ -1427,10 +1539,16 @@
     notify();
 
     try {
-      fbAdapter = createFirebaseAdapter(loaded.config);
-      await fbAdapter.init();
+      fbAdapter = createFirebaseAdapter(loaded.config, { appName: "ptn-xac-suat-10", persistence: "local" });
+      fbStudentAdapter = createFirebaseAdapter(loaded.config, { appName: "ptn-xac-suat-10-to", persistence: "session" });
+      await Promise.all([fbAdapter.init(), fbStudentAdapter.init()]);
       state.backendMode = "firebase";
       state.firebaseStatus = "connected";
+      // Bản cũ từng đăng nhập ẩn danh cho Tổ HS trên chính phiên GV → dọn để không bị nhận nhầm là GV
+      const tu = fbAdapter.getCurrentUser();
+      if (tu && tu.isAnonymous) {
+        try { await fbAdapter.signOut(); } catch (_e) {}
+      }
       state.teacherUser = fbAdapter.getCurrentUser();
       await restoreSessionIfAny();
       await flushPendingQueue();
@@ -1439,6 +1557,7 @@
       state.firebaseStatus = "offline-fallback";
       state.firebaseError = err && err.message ? err.message : "Không thể tải Firebase SDK — chuyển về chế độ Offline/Demo.";
       fbAdapter = null;
+      fbStudentAdapter = null;
     }
     notify();
     return getSnapshot();
@@ -1454,7 +1573,7 @@
       state.submissions = [];
       return;
     }
-    const adapter = getActiveAdapter();
+    const adapter = adapterFor(sess.role);
     let uid = adapter.getUid();
     if (!uid && state.backendMode === "firebase" && sess.role !== "teacher") {
       try {
@@ -1469,6 +1588,25 @@
       try {
         state.teacherRooms = await adapter.listTeacherRooms(uid);
       } catch (_e) {}
+    }
+    // Firebase: tự ghi lại tư cách thành viên của phiên này (idempotent). Nhờ vậy sau khi tải lại trang,
+    // đổi tab hay nâng cấp bản app, tổ vẫn gửi bài được và GV vẫn thấy tổ trong danh sách.
+    if (state.backendMode === "firebase" && sess.role === "group" && sess.roomCode && sess.groupName) {
+      try {
+        const room = await adapter.lookupRoomByCode(sess.roomCode, false);
+        await adapter.joinRoomAsGroup(room, sess.groupName, uid);
+        state.room = room;
+      } catch (err) {
+        state.firebaseError = "Không vào lại được phòng: " + describeSyncError(err);
+      }
+    } else if (state.backendMode === "firebase" && sess.role === "observer" && sess.observerCode) {
+      try {
+        const room = await adapter.lookupRoomByCode(sess.observerCode, true);
+        await adapter.joinRoomAsObserver(room, sess.observerLabel, uid);
+        state.room = room;
+      } catch (err) {
+        state.firebaseError = "Không vào lại được phòng dự giờ: " + describeSyncError(err);
+      }
     }
     attachRoomSubscription(sess.roomId, uid, sess.role);
   }
@@ -1593,12 +1731,12 @@
   }
 
   async function previewRoomByCode(code, asObserver) {
-    const adapter = getActiveAdapter();
+    const adapter = adapterFor(asObserver ? "observer" : "group");
     return await adapter.lookupRoomByCode(code, !!asObserver);
   }
 
   async function joinAsGroup(code, groupName) {
-    const adapter = getActiveAdapter();
+    const adapter = adapterFor("group");
     const u = await adapter.ensureAnonymousAuth();
     const room = await adapter.lookupRoomByCode(code, false);
     const res = await adapter.joinRoomAsGroup(room, groupName, u.uid);
@@ -1617,7 +1755,7 @@
   }
 
   async function joinAsObserver(observerCode, observerLabel) {
-    const adapter = getActiveAdapter();
+    const adapter = adapterFor("observer");
     const u = await adapter.ensureAnonymousAuth();
     const room = await adapter.lookupRoomByCode(observerCode, true);
     const res = await adapter.joinRoomAsObserver(room, observerLabel, u.uid);
@@ -1639,6 +1777,7 @@
     saveSession(null);
     state.room = null;
     state.submissions = [];
+    state.members = [];
     notify();
   }
 
@@ -1667,7 +1806,7 @@
       groupName: state.session.groupName
     });
 
-    const adapter = getActiveAdapter();
+    const adapter = adapterFor("group");
     const uid = adapter.getUid();
 
     // Nếu đang cấu hình Firebase nhưng mất mạng tạm thời → đưa vào hàng đợi offline
@@ -1696,11 +1835,12 @@
   async function flushPendingQueue() {
     const q = loadPendingQueue();
     if (!q.length || state.backendMode !== "firebase" || !fbAdapter || !state.isOnline) return 0;
-    const u = await fbAdapter.ensureAnonymousAuth();
+    const ad = adapterFor("group");
+    const u = await ad.ensureAnonymousAuth();
     let synced = 0;
     for (const item of q) {
       try {
-        await fbAdapter.submitStationResult(item.roomId, item.payload, u.uid, "group");
+        await ad.submitStationResult(item.roomId, item.payload, u.uid, "group");
         removePendingKey(item.key);
         synced++;
       } catch (_e) {}

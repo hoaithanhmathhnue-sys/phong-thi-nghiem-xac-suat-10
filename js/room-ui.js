@@ -1024,6 +1024,87 @@
         return String(a.groupName || "").localeCompare(String(b.groupName || ""), "vi", { numeric: true });
       });
 
+    // ---- Danh sách tổ đã vào phòng (chỉ GV chủ phòng) + tiến độ 5 trạm của từng tổ ----
+    let membersHtml = "";
+    if (isTeacher) {
+      const toMs = (t) => {
+        if (!t) return 0;
+        if (typeof t === "object" && typeof t.seconds === "number") return t.seconds * 1000;
+        const d = new Date(t);
+        return Number.isNaN(d.getTime()) ? 0 : d.getTime();
+      };
+      const byKey = new Map();
+      (snap.members || [])
+        .filter((m) => m.role === "group" && m.groupKey)
+        .forEach((m) => {
+          const cur = byKey.get(m.groupKey) || { groupKey: m.groupKey, groupName: m.groupName, devices: 0, joinedMs: 0, lastMs: 0 };
+          cur.devices++;
+          const j = toMs(m.joinedAt);
+          if (j && (!cur.joinedMs || j < cur.joinedMs)) cur.joinedMs = j;
+          cur.lastMs = Math.max(cur.lastMs, toMs(m.updatedAt), j);
+          byKey.set(m.groupKey, cur);
+        });
+      // Tổ đã có bài nhưng chưa thấy trong members (dữ liệu cũ) vẫn liệt kê
+      snap.submissions.forEach((s) => {
+        if (!s.groupKey) return;
+        const cur = byKey.get(s.groupKey) || { groupKey: s.groupKey, groupName: s.groupName, devices: 0, joinedMs: 0, lastMs: 0 };
+        cur.lastMs = Math.max(cur.lastMs, toMs(s.updatedAt) || toMs(s.clientUpdatedIso));
+        byKey.set(s.groupKey, cur);
+      });
+      const observers = (snap.members || []).filter((m) => m.role === "observer");
+      const groupsJoined = Array.from(byKey.values()).sort((a, b) =>
+        String(a.groupName || "").localeCompare(String(b.groupName || ""), "vi", { numeric: true })
+      );
+      const rowsJoined = groupsJoined.length
+        ? groupsJoined
+            .map((g) => {
+              const mine = snap.submissions.filter((s) => s.groupKey === g.groupKey);
+              const chips = global.PROB_ROOM.VALID_STATIONS.map((sid) => {
+                const sub = mine.find((s) => s.stationId === sid);
+                return sub
+                  ? `<span class="badge badge-green" title="${esc(STATIONS[sid].short)} — v${sub.revision || 1}">${sid.toUpperCase()} ✓</span>`
+                  : `<span class="badge" style="opacity:.55;" title="${esc(STATIONS[sid].short)} — chưa gửi">${sid.toUpperCase()}</span>`;
+              }).join(" ");
+              return `
+                <tr>
+                  <td class="left"><b>${esc(g.groupName)}</b>${g.devices > 1 ? ` <small style="color:var(--muted);">(${g.devices} máy)</small>` : ""}</td>
+                  <td class="mono">${g.joinedMs ? global.PROB_ROOM.formatTimeVN(new Date(g.joinedMs).toISOString()) : "—"}</td>
+                  <td>${chips}</td>
+                  <td class="mono"><b>${mine.length}</b>/5</td>
+                  <td class="mono">${g.lastMs ? global.PROB_ROOM.formatTimeVN(new Date(g.lastMs).toISOString()) : "—"}</td>
+                </tr>`;
+            })
+            .join("")
+        : `<tr><td colspan="5" style="padding:16px;color:var(--muted);">Chưa có tổ nào vào phòng. Đưa mã <b class="mono">${esc(room.roomCode)}</b> (hoặc link mời) cho các tổ học sinh.</td></tr>`;
+      membersHtml = `
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">👥 Các tổ đã vào phòng (${groupsJoined.length}${observers.length ? ` · ${observers.length} người dự giờ` : ""})</h2>
+              <p class="card-sub">Cập nhật trực tiếp. Tổ vào phòng là hiện ở đây; kết quả từng trạm chỉ có khi tổ bấm <b>📤 Gửi kết quả tổ</b> ở trạm đó.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="left">Tổ / Nhóm</th>
+                  <th>Vào phòng lúc</th>
+                  <th>Đã gửi theo trạm</th>
+                  <th>Số trạm</th>
+                  <th>Hoạt động gần nhất</th>
+                </tr>
+              </thead>
+              <tbody>${rowsJoined}</tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    const syncErrorHtml = snap.firebaseError && snap.backendMode === "firebase"
+      ? `<div class="notice notice-warn" style="margin-top:10px;">⚠️ <b>Lỗi đồng bộ Firebase:</b> ${esc(snap.firebaseError)}</div>`
+      : "";
+
     const aggForSingle = stationFilter !== "all"
       ? global.PROB_ROOM.computeClassAggregation(snap.submissions, stationFilter, room)
       : null;
@@ -1260,7 +1341,10 @@
           </div>
         </div>
         ${codesStripHtml}
+        ${syncErrorHtml}
       </div>
+
+      ${membersHtml}
 
       <div class="card" style="padding:12px 16px;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
@@ -1581,6 +1665,8 @@
               ${snap.pendingCount > 0 ? `<span class="badge badge-rose">⏳ ${snap.pendingCount} chờ đồng bộ</span>` : ""}
             </div>
             <h1 class="card-title" style="font-size:1.25rem;">${esc(room.roomTitle)}</h1>
+            ${snap.firebaseError && snap.backendMode === "firebase" ? `<div class="notice notice-warn" style="margin-top:8px;">⚠️ <b>Lỗi đồng bộ:</b> ${esc(snap.firebaseError)}</div>` : ""}
+            ${mySubs.length === 0 ? `<div class="notice notice-warn" style="margin-top:8px;">📤 Tổ chưa gửi kết quả trạm nào. Làm xong mỗi trạm, nhớ bấm <b>“📤 Gửi kết quả tổ”</b> trên thanh phía trên trạm để giáo viên nhận được số liệu.</div>` : ""}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${snap.pendingCount > 0 ? `<button class="btn btn-sm btn-amber" id="btnFlushPending">🔄 Đồng bộ lại (${snap.pendingCount})</button>` : ""}
