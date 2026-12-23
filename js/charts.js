@@ -68,7 +68,7 @@
           <span style="font-weight:900;font-size:1.4rem;color:#334155;">=</span>
           <span class="badge ${s === 10 ? "badge-blue" : s === 9 ? "badge-rose" : "badge-teal"}" style="font-size:1.25rem;padding:8px 16px;">${s}</span>
         </div>
-        <div class="badge badge-blue">${lastTrial ? lastTrial.label : "Bài toán Galilei: so sánh Tổng 9 (25/216) và Tổng 10 (27/216)"}</div>
+        <div class="badge badge-blue">${lastTrial ? lastTrial.label : "Bài toán Galilei: so sánh Tổng 9 và Tổng 10"}</div>
       `;
       return;
     }

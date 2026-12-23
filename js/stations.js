@@ -63,7 +63,7 @@
         correctOption: "B",
         reasons: [
           { key: "1", label: "(1) Có 3 khả năng: 2 sấp, 2 ngửa, 1 sấp 1 ngửa nên mỗi khả năng có xác suất $\\frac{1}{3}$.", tag: "Thiên lệch đồng khả năng (Lecoutre, 1992)" },
-          { key: "2", label: "(2) Có 4 kết quả đồng khả năng ($SS, SN, NS, NN$), trong đó có 2 kết quả thỏa mãn nên bằng $\\frac{2}{4}=\\frac{1}{2}$.", tag: "Lập luận chuẩn theo không gian mẫu đồng khả năng" },
+          { key: "2", label: "(2) Có 4 kết quả đồng khả năng ($SS, SN, NS, NN$), trong đó có 2 kết quả thỏa mãn.", tag: "Lập luận chuẩn theo không gian mẫu đồng khả năng" },
           { key: "3", label: "(3) Mỗi đồng xu có 2 mặt, ghép lại chỉ có 1 trường hợp vừa sấp vừa ngửa trên 4 khả năng.", tag: "Nhầm biến cố tổ hợp với một kết quả đơn" },
           { key: "4", label: "(4) Lý do khác của nhóm...", tag: "Lý do tự viết của học sinh" }
         ],
@@ -99,7 +99,7 @@
         }
       },
       theory: {
-        promptLabel: "Nhập kết quả tính $P(\\text{một sấp một ngửa})$ của nhóm (vd: 1/2 hoặc 0,5):",
+        promptLabel: "Nhập kết quả tính $P(\\text{một sấp một ngửa})$ của nhóm:",
         targetExact: 0.5,
         summaryTex: "$$\\Omega = \\{SS;\\, SN;\\, NS;\\, NN\\},\\quad n(\\Omega) = 4.$$ $$A = \\{SN;\\, NS\\} \\Rightarrow P(A) = \\frac{n(A)}{n(\\Omega)} = \\frac{2}{4} = \\frac{1}{2} = 0{,}5.$$",
         note: "Nếu viết không gian mẫu là {2 sấp; 2 ngửa; 1 sấp 1 ngửa} thì ba kết quả KHÔNG đồng khả năng vì “1 sấp 1 ngửa” thực chất gồm hai kết quả phân biệt SN và NS."
@@ -123,7 +123,7 @@
         correctOption: "B",
         reasons: [
           { key: "1", label: "(1) Mỗi tổng từ 2 đến 12 chỉ là một kết quả nên khả năng xuất hiện như nhau.", tag: "Thiên lệch đồng khả năng (Lecoutre, 1992)" },
-          { key: "2", label: "(2) Tổng 7 có 6 cặp $(i;j)$ tạo thành, nhiều hơn tổng 6 chỉ có 5 cặp.", tag: "Lập luận chuẩn theo bảng $6\\times 6$ đồng khả năng" },
+          { key: "2", label: "(2) Tổng 7 có nhiều cặp $(i;j)$ tạo thành hơn tổng 6.", tag: "Lập luận chuẩn theo bảng $6\\times 6$ đồng khả năng" },
           { key: "3", label: "(3) Tổng nhỏ hơn thường dễ ra hơn.", tag: "Trực giác cảm tính chưa dựa vào không gian mẫu" },
           { key: "4", label: "(4) Lý do khác của nhóm...", tag: "Lý do tự viết của học sinh" }
         ],
@@ -165,7 +165,7 @@
         }
       },
       theory: {
-        promptLabel: "Nhập kết quả tính $P(\\text{tổng } 7)$ của nhóm (vd: 6/36 hoặc 1/6):",
+        promptLabel: "Nhập kết quả tính $P(\\text{tổng } 7)$ của nhóm:",
         targetExact: 6 / 36,
         summaryTex: "$$\\Omega = \\{(i; j) : i, j \\in \\{1;2;3;4;5;6\\}\\},\\quad n(\\Omega) = 36.$$ $$P(\\text{tổng } 7) = \\frac{6}{36} = \\frac{1}{6} \\approx 0{,}1667 > P(\\text{tổng } 6) = \\frac{5}{36} \\approx 0{,}1389.$$",
         note: "Cặp (1; 5) và (5; 1) là hai kết quả khác nhau khi phân biệt hai xúc xắc Đỏ và Xanh; riêng cặp (3; 3) của tổng 6 chỉ có 1 cách xuất hiện nên tổng 6 có 5 cặp còn tổng 7 có 6 cặp."
@@ -189,7 +189,7 @@
         correctOption: "B",
         reasons: [
           { key: "1", label: "(1) Vì cả tổng 9 và tổng 10 đều có 6 cách phân tích nên xác suất bằng nhau.", tag: "Thiên lệch đồng khả năng trên tập bộ không thứ tự (Lecoutre, 1992)" },
-          { key: "2", label: "(2) Đếm có thứ tự trên 216 kết quả: tổng 10 có 27 kết quả, còn tổng 9 chỉ có 25 kết quả.", tag: "Lập luận chuẩn theo hoán vị kết quả có thứ tự" },
+          { key: "2", label: "(2) Phải đếm có thứ tự trên 216 kết quả; đếm như vậy thì tổng 10 có nhiều kết quả hơn tổng 9.", tag: "Lập luận chuẩn theo hoán vị kết quả có thứ tự" },
           { key: "3", label: "(3) Tổng 9 nhỏ hơn nên dễ ra hơn.", tag: "Trực giác cảm tính không qua đếm không gian mẫu" },
           { key: "4", label: "(4) Lý do khác của nhóm...", tag: "Lý do tự viết của học sinh" }
         ],
@@ -200,7 +200,7 @@
           { key: "sum10", label: "Số lần Tổng = 10", color: "#1d4ed8", exact: 27 / 216 },
           { key: "sum9", label: "Số lần Tổng = 9", color: "#be123c", exact: 25 / 216 }
         ],
-        hint: "Gieo tay 540 lần rất khó tách rạch ròi chênh lệch nhỏ 0,0093 giữa 27/216 và 25/216 — đây là động cơ thực tế để chuyển sang mô phỏng 10 000 đến 50 000 / 90 000 lần ở Bước 3."
+        hint: "Hai tổng chênh nhau rất ít nên gieo tay 540 lần vẫn khó thấy tổng nào ra nhiều hơn. Vì vậy trạm này chuyển sang mô phỏng 10 000 đến 90 000 lần ở Bước 3."
       },
       sim: {
         sizes: [100, 1000, 10000, 50000, 90000],
@@ -238,7 +238,7 @@
         }
       },
       theory: {
-        promptLabel: "Nhập kết quả tính $P(\\text{tổng } 10)$ của nhóm (vd: 27/216 hoặc 1/8):",
+        promptLabel: "Nhập kết quả tính $P(\\text{tổng } 10)$ của nhóm:",
         targetExact: 27 / 216,
         summaryTex: "$$n(\\Omega) = 6^3 = 216.\\quad P(\\text{tổng } 9) = \\frac{25}{216} \\approx 0{,}1157,\\quad P(\\text{tổng } 10) = \\frac{27}{216} = \\frac{1}{8} = 0{,}1250.$$",
         note: "Hiệu xác suất chỉ là 2/216 ≈ 0,0093 nên gieo bằng tay rất khó phát hiện; dùng chế độ 50 000 lần hoặc Gộp 9 nhóm (90 000 lần) giúp học sinh thấy đường Tổng 10 nằm ổn định phía trên đường Tổng 9."
@@ -262,7 +262,7 @@
         correctOption: "C",
         reasons: [
           { key: "1", label: "(1) Nhỏ hơn vì bi thứ nhất đã lấy bớt đi một bi đỏ trong hộp.", tag: "Ngộ nhận về thứ tự rút khi chưa biết điều kiện (Konold / tư duy nhân quả)" },
-          { key: "2", label: "(2) Trên không gian mẫu có thứ tự gồm $5\\times 4 = 20$ cặp đồng khả năng, cả hai biến cố đều có 12 cặp thuận lợi nên đều bằng $\\frac{3}{5}$.", tag: "Lập luận chuẩn Toán 10 trên không gian mẫu có thứ tự" },
+          { key: "2", label: "(2) Trên không gian mẫu có thứ tự gồm $5\\times 4 = 20$ cặp đồng khả năng, hai biến cố có số cặp thuận lợi bằng nhau.", tag: "Lập luận chuẩn Toán 10 trên không gian mẫu có thứ tự" },
           { key: "3", label: "(3) Lớn hơn vì số bi trong hộp ít đi nên dễ bốc trúng bi đỏ hơn.", tag: "Suy luận cảm tính sai về tỉ số" },
           { key: "4", label: "(4) Lý do khác của nhóm...", tag: "Lý do tự viết của học sinh" }
         ],
@@ -307,7 +307,7 @@
         }
       },
       theory: {
-        promptLabel: "Nhập kết quả tính $P(\\text{bi 2 đỏ})$ (vd: 3/5) hoặc $P(\\text{2 bi đỏ})$ (vd: 3/10):",
+        promptLabel: "Nhập kết quả tính $P(\\text{bi 2 đỏ})$ hoặc $P(\\text{2 bi đỏ})$ của nhóm:",
         targetExact: 0.6,
         altTargetExact: 0.3,
         summaryTex: "$$\\text{Chế độ 4A (rút đồng thời): } P(\\text{2 đỏ}) = \\frac{C_3^2}{C_5^2} = \\frac{3}{10} = 0{,}3.$$ $$\\text{Chế độ 4B (rút lần lượt): } n(\\Omega)=5\\times 4=20,\\quad P(\\text{bi 1 đỏ}) = P(\\text{bi 2 đỏ}) = \\frac{12}{20} = \\frac{3}{5} = 0{,}6.$$",
@@ -332,7 +332,7 @@
         correctOption: "C",
         reasons: [
           { key: "1", label: "(1) Vì $\\frac{36}{365} \\approx 10\\%$ nên khả năng trùng ngày sinh rất thấp.", tag: "Nhầm tỉ số cá nhân với số cặp so sánh $C_{36}^2 = 630$ cặp" },
-          { key: "2", label: "(2) Lớp 36 bạn tạo ra $C_{36}^2 = 630$ cặp đôi; dùng biến cố đối ta có $P = 1 - \\frac{A_{365}^{36}}{365^{36}} \\approx 83{,}2\\%$.", tag: "Lập luận chuẩn bằng biến cố đối" },
+          { key: "2", label: "(2) Lớp 36 bạn tạo ra $C_{36}^2 = 630$ cặp đôi; nhiều cặp như vậy nên khả năng có cặp trùng là lớn.", tag: "Lập luận chuẩn bằng biến cố đối" },
           { key: "3", label: "(3) Phải có ít nhất nửa số ngày trong năm (183 học sinh) thì xác suất mới vượt 50%.", tag: "Suy luận tuyến tính sai về xác suất ghép cặp" },
           { key: "4", label: "(4) Lý do khác của nhóm...", tag: "Lý do tự viết của học sinh" }
         ],
@@ -381,7 +381,7 @@
         }
       },
       theory: {
-        promptLabel: "Nhập kết quả tính $P(\\text{trùng ngày sinh})$ cho lớp hiện tại (vd: 0,832 hoặc 83,2%):",
+        promptLabel: "Nhập kết quả tính $P(\\text{trùng ngày sinh})$ cho lớp hiện tại:",
         targetExact: birthdayExactProb(36),
         summaryTex: "$$P(A) = 1 - P(\\overline{A}) = 1 - \\frac{A_{365}^{36}}{365^{36}} = 1 - \\prod_{k=0}^{35}\\frac{365-k}{365} \\approx 0{,}8322\\ (83{,}2\\%).$$",
         note: "Lưu ý máy tính cầm tay Casio fx-580VN X: với lớp 36 học sinh, máy vẫn tính trực tiếp được 365^36 (khoảng 1,75·10^92). Từ 40 học sinh trở lên, 365^n vượt 10^100 và máy báo Math ERROR; khi đó cần chuyển sang tích các tỉ số (365−k)/365."
@@ -431,7 +431,7 @@
     {
       id: "mc-seed-1",
       station: "Trạm 1 & Mở rộng",
-      author: "Mẫu khởi tạo (SKKN)",
+      author: "Thẻ mẫu (giáo viên soạn)",
       wrong: "Tung một đồng xu cân đối 6 lần, dãy SSSSSS khó xuất hiện hơn dãy SNNSNS.",
       refute: "Mỗi dãy độ dài 6 là một kết quả đơn lẻ trong không gian mẫu gồm $2^6 = 64$ kết quả đồng khả năng, nên cả hai dãy đều có xác suất bằng nhau là $\\frac{1}{64}$.",
       fix: "Biến cố ít xảy ra hơn là “6 lần cùng một mặt” ($\\frac{2}{64}$) so với “có cả sấp lẫn ngửa” ($\\frac{62}{64}$), không phải từng dãy cụ thể.",
@@ -441,9 +441,9 @@
     {
       id: "mc-seed-2",
       station: "Trạm 1",
-      author: "Mẫu khởi tạo (SKKN)",
+      author: "Thẻ mẫu (giáo viên soạn)",
       wrong: "Tung hai đồng xu cân đối chỉ có 3 kết quả {2 sấp; 2 ngửa; 1 sấp 1 ngửa} nên $P(\\text{1 sấp 1 ngửa}) = \\frac{1}{3}$.",
-      refute: "Thí nghiệm gộp 9 nhóm (540 lần) và mô phỏng 10 000 lần cho tần suất “1 sấp 1 ngửa” hội tụ sát $0{,}5$, lệch rất xa $\\frac{1}{3} \\approx 0{,}333$.",
+      refute: "Dùng hai đồng xu khác màu: “Vàng sấp, Bạc ngửa” và “Vàng ngửa, Bạc sấp” là hai kết quả khác nhau. Tung nhiều lần thì tần suất “1 sấp 1 ngửa” thường nằm gần $0{,}5$, không gần $\\frac{1}{3}$.",
       fix: "Phải phân biệt hai đồng xu (Vàng và Bạc): $\\Omega = \\{SS; SN; NS; NN\\}$ gồm 4 kết quả đồng khả năng, nên $P = \\frac{2}{4} = \\frac{1}{2}$.",
       checks: [true, true, true, true],
       tag: "Thiên lệch đồng khả năng (Lecoutre, 1992)"
@@ -451,9 +451,9 @@
     {
       id: "mc-seed-3",
       station: "Trạm 5",
-      author: "Mẫu khởi tạo (SKKN)",
+      author: "Thẻ mẫu (giáo viên soạn)",
       wrong: "Lớp 10A1 chỉ có 36 học sinh so với 365 ngày nên xác suất có 2 bạn trùng ngày sinh chỉ khoảng $\\frac{36}{365} \\approx 10\\%$.",
-      refute: "Mô phỏng 1 000 lớp 36 học sinh cho hơn 830 lớp có ít nhất 2 bạn trùng ngày sinh, tức trên $83\\%$.",
+      refute: "Trong một lượt mô phỏng 10 000 lớp 36 học sinh, $83{,}51\\%$ số lớp có ít nhất 2 bạn trùng ngày sinh.",
       fix: "Có $C_{36}^2 = 630$ cặp học sinh có thể trùng nhau; dùng biến cố đối ta tính được $P = 1 - \\frac{A_{365}^{36}}{365^{36}} \\approx 0{,}832$ ($83{,}2\\%$).",
       checks: [true, true, true, true],
       tag: "Suy luận tuyến tính sai trên bài toán ghép cặp"
