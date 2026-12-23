@@ -68,7 +68,10 @@
       const raw = localStorage.getItem(STORAGE_CARDS_KEY);
       if (raw) {
         const arr = JSON.parse(raw);
-        if (Array.isArray(arr) && arr.length > 0) return arr;
+        if (Array.isArray(arr) && arr.length > 0) {
+          // Thẻ mẫu luôn lấy theo bản mới nhất; thẻ học sinh giữ nguyên
+          return arr.map((c) => DEFAULT_MISCONCEPTION_CARDS.find((d) => d.id === c.id) || c);
+        }
       }
     } catch (_e) {}
     return DEFAULT_MISCONCEPTION_CARDS.slice();
@@ -846,7 +849,7 @@
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
             <label style="flex:1;min-width:240px;">
               <span style="font-size:0.9rem;font-weight:700;">${def.theory.promptLabel}</span>
-              <input id="studentCalcInput" class="input mono" style="margin-top:4px;" value="${escapeHtml(st.studentCalcInput)}" placeholder="Ví dụ: 1/2 hoặc 6/36 hoặc 0,832" />
+              <input id="studentCalcInput" class="input mono" style="margin-top:4px;" value="${escapeHtml(st.studentCalcInput)}" placeholder="Nhập phân số hoặc số thập phân, ví dụ 3/8 hoặc 0,375" />
             </label>
           </div>
           <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;font-weight:700;font-size:0.92rem;">
@@ -1163,8 +1166,8 @@
                 <td style="font-size:0.85rem;">${
                   diffManual !== null && diffSim !== null
                     ? diffSim <= diffManual
-                      ? "✓ Sai lệch mô phỏng nhỏ hơn gieo tay"
-                      : "△ Thử tăng cỡ mẫu mô phỏng để kiểm chứng"
+                      ? "Lượt này mô phỏng lệch ít hơn gieo tay"
+                      : "Lượt này mô phỏng lệch nhiều hơn gieo tay. Chạy thêm để xem tiếp"
                     : "Đối chiếu sau khi có đủ số liệu"
                 }</td>
               </tr>
@@ -1184,7 +1187,7 @@
               <textarea id="repL2" class="textarea" style="margin-top:4px;" placeholder="Ghi phân tích tầng 2 của nhóm...">${escapeHtml(st.report.layer2)}</textarea>
             </label>
             <label style="display:block;">
-              <b>Đối chiếu mô phỏng cỡ lớn:</b> Khi chạy ${st.simTotal ? st.simTotal.toLocaleString("vi-VN") : "10 000"} lần, sai lệch còn bao nhiêu và vì sao nhỏ hơn gieo tay?
+              <b>Đối chiếu mô phỏng cỡ lớn:</b> Khi chạy ${st.simTotal ? st.simTotal.toLocaleString("vi-VN") : "10 000"} lần, sai lệch là bao nhiêu? So với gieo tay, lần nào lệch ít hơn? Vì sao thường như vậy?
               <textarea id="repL3" class="textarea" style="margin-top:4px;" placeholder="Ghi phân tích tầng 3 của nhóm...">${escapeHtml(st.report.layer3)}</textarea>
             </label>
           </div>
@@ -1205,10 +1208,10 @@
               <textarea id="mcFix" class="textarea" style="min-height:56px;margin-top:3px;" placeholder="Nêu không gian mẫu đồng khả năng và phép tính kiểm chứng..."></textarea>
             </label>
             <div style="font-size:0.84rem;display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:10px;">
-              <label><input type="checkbox" class="mc-chk" checked /> Lỗi học sinh từng nghĩ</label>
-              <label><input type="checkbox" class="mc-chk" checked /> Có phản ví dụ cụ thể</label>
-              <label><input type="checkbox" class="mc-chk" checked /> Có phép tính kiểm chứng</label>
-              <label><input type="checkbox" class="mc-chk" checked /> Ngắn gọn, dễ hiểu</label>
+              <label><input type="checkbox" class="mc-chk" /> Lỗi học sinh từng nghĩ</label>
+              <label><input type="checkbox" class="mc-chk" /> Có phản ví dụ cụ thể</label>
+              <label><input type="checkbox" class="mc-chk" /> Có phép tính kiểm chứng</label>
+              <label><input type="checkbox" class="mc-chk" /> Ngắn gọn, dễ hiểu</label>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button class="btn btn-teal btn-sm" id="btnSaveMCard">+ Lưu vào Ngân hàng thẻ (${misconceptionCards.length})</button>
@@ -1268,7 +1271,7 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">🃏 Ngân hàng “Thẻ ngộ nhận xác suất” (${misconceptionCards.length} thẻ)</h2>
-            <p class="card-sub">Học liệu tích lũy từ lỗi sai thật của học sinh lớp 10A1 Trường PTDTNT THCS và THPT An Giang 1 (lưu tự động trên trình duyệt, dùng cho tiết ôn tập và các lớp sau).</p>
+            <p class="card-sub">Gồm thẻ mẫu do giáo viên soạn và thẻ do học sinh viết. Nguồn ghi ở góc mỗi thẻ. Thẻ lưu trên trình duyệt của máy này.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn btn-sm" id="btnExportCardsCSV">📥 Xuất CSV ngân hàng thẻ</button>
@@ -1289,7 +1292,7 @@
               <div class="mcard-sec mcard-refute"><b>⚡ Bác bỏ / Thí nghiệm:</b> ${escapeHtml(c.refute)}</div>
               <div class="mcard-sec mcard-fix"><b>✓ Sửa đúng & Phép tính:</b> ${escapeHtml(c.fix)}</div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:4px;">
-                <small style="color:var(--teal);font-weight:700;">${escapeHtml(c.tag || "")} · Đạt ${c.checks ? c.checks.filter(Boolean).length : 4}/4 tiêu chí</small>
+                <small style="color:var(--teal);font-weight:700;">${escapeHtml(c.tag || "")}${String(c.id).startsWith("mc-seed-") ? "" : ` · Đạt ${c.checks ? c.checks.filter(Boolean).length : 0}/4 tiêu chí`}</small>
                 ${
                   !String(c.id).startsWith("mc-seed-")
                     ? `<button class="btn btn-sm no-print" data-del-card="${idx}">Xóa</button>`

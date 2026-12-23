@@ -1177,7 +1177,7 @@
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
               <label style="font-size:0.86rem;font-weight:700;cursor:pointer;">
-                <input type="checkbox" id="chkShowTheoryDash" ${uiState.showTheoryInDashboard ? "checked" : ""} /> Hiện vạch lý thuyết (${formatPct(mainMan.exact, 1)})
+                <input type="checkbox" id="chkShowTheoryDash" ${uiState.showTheoryInDashboard ? "checked" : ""} /> Hiện vạch lý thuyết${uiState.showTheoryInDashboard ? ` (${formatPct(mainMan.exact, 1)})` : ""}
               </label>
               ${
                 isTeacher && aggForSingle.manual.groupCount > 0
